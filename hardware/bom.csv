@@ -6,8 +6,8 @@ Item,Componente,Especificação,Qtd,Subsistema
 5,Trimpot multi-volta,5kΩ (ganho RG),1,Condicionamento
 6,Amplificador Operacional,TL072 ou LM358 (filtro ativo),1,Condicionamento
 7,Capacitor cerâmico,100nF (desacoplamento),4,Condicionamento
-8,Capacitor cerâmico,10nF (filtro PB),2,Condicionamento
-9,Resistor,16kΩ 1% (filtro PB),2,Condicionamento
+8,Capacitor filme (poliéster),1µF (filtro PB),2,Condicionamento
+9,Resistor,160kΩ 1% (filtro PB),2,Condicionamento
 10,Resistor de fio cerâmico,10Ω / 25W,1,Potência
 11,MOSFET canal-N,IRLZ44N logic-level,1,Potência
 12,Optoacoplador,4N25 ou PC817,1,Potência

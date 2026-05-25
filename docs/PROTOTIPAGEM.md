@@ -49,8 +49,8 @@ O sistema implementa uma malha fechada de controle de temperatura em uma câmara
 | 5 | Trimpot multi-volta | 5kΩ (ajuste de ganho RG) | 1 |
 | 6 | Amplificador Operacional | TL072 ou LM358 (filtro ativo) | 1 |
 | 7 | Capacitor cerâmico | 100nF (desacoplamento) | 4 |
-| 8 | Capacitor cerâmico | 10nF (filtro PB) | 2 |
-| 9 | Resistor | 16kΩ, 1% (filtro PB) | 2 |
+| 8 | Capacitor filme (poliéster) | 1µF (filtro PB) | 2 |
+| 9 | Resistor | 160kΩ, 1% (filtro PB) | 2 |
 
 ### 2.2 Estágio de Potência (Atuação)
 
@@ -162,7 +162,7 @@ O sistema implementa uma malha fechada de controle de temperatura em uma câmara
          ┌───────────────┐
          │ Filtro PB     │
          │ ativo (fc≈1Hz)│
-         │ R=16k, C=10nF │
+         │ R=160k, C=1µF │
          └───────┬───────┘
                  │
                  ▼
@@ -251,10 +251,14 @@ Embora a resistência seja uma carga puramente resistiva, é boa prática proteg
 
 Use uma topologia **Sallen-Key** de 2ª ordem com fc ≈ 1Hz (suficiente para resposta térmica lenta):
 
-- R = 16kΩ (x2)
-- C = 10nF (x2)
+- R = 160kΩ (x2)
+- C = 1µF (x2) — capacitor filme (poliéster)
 - Amp-Op: TL072 ou LM358
 - Configuração: ganho unitário (seguidor)
+
+```
+fc = 1 / (2π · R · C) = 1 / (2π · 160e3 · 1e-6) ≈ 1 Hz ✓
+```
 
 A saída do filtro vai para o **GPIO34** do ESP32 (entrada ADC).
 

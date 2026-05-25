@@ -202,16 +202,14 @@ RG = 49,4kΩ / (G - 1) = 49,4kΩ / 19 ≈ 2,6 kΩ
 
 **Frequência de corte:** ~1 Hz (sistema térmico é lento, dinâmica de minutos).
 
-**Componentes:**
-- R = 16 kΩ (x2)
-- C = 10 nF (x2)
+**Componentes (corrigido):**
+- R = 160 kΩ (x2)
+- C = 1 µF (x2) — capacitor filme (poliéster)
 - Amp-Op: TL072 ou LM358
 
 ```
-fc = 1 / (2π · R · C) = 1 / (2π · 16e3 · 10e-9) ≈ 995 Hz
+fc = 1 / (2π · R · C) = 1 / (2π · 160e3 · 1e-6) ≈ 1 Hz ✓
 ```
-
-> ⚠️ **CORREÇÃO NECESSÁRIA:** Os valores acima dão fc ≈ 1kHz, não 1Hz. Para fc = 1Hz, usar R = 160kΩ e C = 1µF, OU revisar a fc desejada. **Validar isso no design final.**
 
 ### 4.5 Cálculo da Resistência de Aquecimento
 
@@ -498,6 +496,7 @@ float adcToTemperature(int adc) {
 | Data | Versão | Autor | Mudança |
 |------|--------|-------|---------|
 | 2026-05-25 | 1.0 | Gustavo + Claude | Criação inicial do documento |
+| 2026-05-25 | 1.1 | Claude | Correção filtro PB: R=16kΩ+C=10nF → R=160kΩ+C=1µF (fc=1Hz correto) |
 
 ---
 

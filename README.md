@@ -77,7 +77,7 @@ Planta didática de controle de temperatura em câmara isolada, baseada na banca
          ┌───────────────┐
          │ Filtro PB     │
          │ ativo (fc≈1Hz)│
-         │ R=16k, C=10nF │
+         │ R=160k, C=1µF │
          └───────┬───────┘
                  │
                  ▼
