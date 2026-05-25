@@ -1,0 +1,32 @@
+Item,Componente,Especificação,Qtd,Subsistema
+1,Termoresistor PT100,Classe A ou B - 2/3/4 fios,1,Sensoriamento
+2,Resistor de precisão,100Ω 1% 1/4W,3,Sensoriamento
+3,Trimpot multi-volta,100Ω (balanceamento ponte),1,Sensoriamento
+4,Amplificador de Instrumentação,AD620 ou INA126 DIP-8,1,Condicionamento
+5,Trimpot multi-volta,5kΩ (ganho RG),1,Condicionamento
+6,Amplificador Operacional,TL072 ou LM358 (filtro ativo),1,Condicionamento
+7,Capacitor cerâmico,100nF (desacoplamento),4,Condicionamento
+8,Capacitor cerâmico,10nF (filtro PB),2,Condicionamento
+9,Resistor,16kΩ 1% (filtro PB),2,Condicionamento
+10,Resistor de fio cerâmico,10Ω / 25W,1,Potência
+11,MOSFET canal-N,IRLZ44N logic-level,1,Potência
+12,Optoacoplador,4N25 ou PC817,1,Potência
+13,Resistor,330Ω (limitador LED opto),1,Potência
+14,Resistor,220Ω (gate MOSFET),1,Potência
+15,Resistor pull-down,10kΩ (gate-source),1,Potência
+16,Diodo de roda livre,1N4007,1,Potência
+17,Dissipador,TO-220 pequeno,1,Potência
+18,Módulo Peltier,TEC1-12706 12V/6A,1,Distúrbio
+19,Dissipador + ventoinha,Para lado quente do Peltier,1,Distúrbio
+20,Ventoinha DC,Cooler 12V,1,Distúrbio
+21,Microcontrolador,ESP32 DevKit,1,Controle
+22,Fonte chaveada,12V / 5A,1,Alimentação
+23,Regulador de tensão,LM7805,1,Alimentação
+24,Capacitor eletrolítico,470µF / 25V,1,Alimentação
+25,Capacitor eletrolítico,100µF / 16V,1,Alimentação
+26,Caixa estrutural,Acrílico/MDF/isopor ~30x20x20cm,1,Estrutura
+27,Material isolante,Isopor ou espuma PU,–,Estrutura
+28,Defletor de ar,Acrílico ou papelão duro,1,Estrutura
+29,Protoboard,830 pontos,2,Estrutura
+30,Jumpers macho-macho,Variados,–,Estrutura
+31,Cabo flexível,Para ligação PT100,–,Estrutura
