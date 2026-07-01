@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>THERMAL LOOP · Telemetria</title>
+<style>
+  :root{
+    --bg0:#060a12; --bg1:#0a1018; --panel:rgba(16,23,36,.72); --panel2:rgba(22,31,48,.9);
+    --border:rgba(90,120,170,.16); --border2:rgba(120,160,220,.28);
+    --text:#dbe6f5; --muted:#5f7088; --dim:#3d4a60;
+    --cyan:#2ee6e6; --mag:#ff2bd1; --amber:#ff9f1a; --green:#3df58a;
+    --purple:#b56bff; --blue:#4d9fff; --red:#ff5c5c; --lime:#b6f25c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;color:var(--text);
+    font-family:'Segoe UI',system-ui,sans-serif;font-size:14px}
+  body{display:flex;flex-direction:column;height:100vh;overflow:hidden;
+    background:
+      radial-gradient(1200px 600px at 20% -10%, rgba(46,230,230,.06), transparent 60%),
+      radial-gradient(1000px 500px at 90% 0%, rgba(255,43,209,.05), transparent 55%),
+      linear-gradient(160deg,#070b14 0%,#05080f 100%)}
+  .mono{font-family:'Cascadia Code','Consolas',monospace;font-variant-numeric:tabular-nums}
+
+  /* ---------- header ---------- */
+  header{display:flex;align-items:center;gap:14px;padding:11px 20px;
+    background:linear-gradient(180deg,rgba(14,20,32,.9),rgba(10,15,24,.7));
+    border-bottom:1px solid var(--border);flex-shrink:0;backdrop-filter:blur(6px)}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:1.2px;font-size:15px}
+  .brand .logo{width:22px;height:22px;border-radius:6px;
+    background:conic-gradient(from 200deg,var(--cyan),var(--mag),var(--amber),var(--cyan));
+    box-shadow:0 0 14px rgba(46,230,230,.5)}
+  .brand b{color:#fff} .brand span{color:var(--cyan);font-weight:600;letter-spacing:2px;font-size:12px}
+  .grow{flex:1}
+  .status{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;
+    text-transform:uppercase;letter-spacing:1px}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--red);box-shadow:0 0 8px var(--red)}
+  .dot.on{background:var(--green);box-shadow:0 0 10px var(--green)}
+
+  button{background:var(--panel2);color:var(--text);border:1px solid var(--border2);
+    padding:7px 13px;border-radius:7px;cursor:pointer;font-size:12px;letter-spacing:.5px;
+    transition:.15s;text-transform:uppercase;font-weight:600}
+  button:hover{border-color:var(--cyan);color:var(--cyan);box-shadow:0 0 12px rgba(46,230,230,.25)}
+  button.primary{background:linear-gradient(180deg,#2ee6e6,#16b6c4);color:#04121a;
+    border-color:transparent;box-shadow:0 0 16px rgba(46,230,230,.4)}
+  button.primary:hover{filter:brightness(1.12);color:#04121a}
+  button:disabled{opacity:.35;cursor:not-allowed;box-shadow:none}
+  select,input{background:rgba(6,10,18,.8);color:var(--text);border:1px solid var(--border2);
+    border-radius:7px;padding:6px 9px;font-size:13px;font-family:inherit}
+  input:focus,select:focus{outline:none;border-color:var(--cyan)}
+  input[type=number]{width:66px}
+
+  /* ---------- stat cards ---------- */
+  #cards{display:flex;gap:12px;padding:14px 16px 2px;overflow-x:auto;flex-shrink:0}
+  .card{flex:1;min-width:130px;background:var(--panel);border:1px solid var(--border);
+    border-radius:12px;padding:12px 14px;position:relative;overflow:hidden;backdrop-filter:blur(4px)}
+  .card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c,#2ee6e6);
+    box-shadow:0 0 14px var(--c,#2ee6e6)}
+  .card .lbl{font-size:10px;text-transform:uppercase;letter-spacing:1.4px;color:var(--muted)}
+  .card .val{font-size:26px;font-weight:700;margin-top:3px;color:var(--c,#2ee6e6);
+    text-shadow:0 0 18px var(--c,#2ee6e6)}
+  .card .val small{font-size:12px;color:var(--muted);font-weight:500;letter-spacing:.5px;
+    text-shadow:none;margin-left:3px}
+
+  main{display:flex;flex:1;min-height:0}
+  #plots{flex:1;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:14px}
+  aside{width:300px;flex-shrink:0;border-left:1px solid var(--border);
+    background:linear-gradient(180deg,rgba(12,18,30,.6),rgba(8,12,20,.4));
+    overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:18px;backdrop-filter:blur(6px)}
+
+  /* ---------- plot panels ---------- */
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;
+    overflow:hidden;backdrop-filter:blur(4px)}
+  .panel-head{display:flex;align-items:center;gap:10px;padding:10px 14px}
+  .bar{width:3px;height:15px;border-radius:2px;background:var(--c,#2ee6e6);box-shadow:0 0 10px var(--c)}
+  .panel-name{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:1.5px}
+  .panel-sub{color:var(--muted);font-size:11px;letter-spacing:.5px}
+  .legend{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}
+  .legend .lv{font-weight:700;color:var(--c,#2ee6e6);text-shadow:0 0 12px var(--c)}
+  .canvas-wrap{position:relative;height:200px;min-height:96px;max-height:720px;
+    resize:vertical;overflow:hidden;border-top:1px solid var(--border)}
+  .canvas-wrap::after{content:'⤡';position:absolute;right:6px;bottom:1px;color:var(--dim);
+    font-size:12px;pointer-events:none;opacity:.7}
+  canvas{display:block;width:100%;height:100%;cursor:crosshair}
+
+  /* ---------- sidebar ---------- */
+  .sect-title{font-size:10px;text-transform:uppercase;letter-spacing:1.6px;color:var(--muted);
+    margin:0 0 10px;font-weight:700}
+  .row{display:flex;align-items:center;gap:8px;margin-bottom:9px;flex-wrap:wrap}
+  .row label{color:var(--muted);font-size:12px}
+
+  .series-item{display:flex;flex-direction:column;gap:7px;padding:9px 10px;
+    border:1px solid var(--border);border-radius:10px;margin-bottom:9px;background:rgba(6,10,18,.5)}
+  .series-top{display:flex;align-items:center;gap:9px}
+  .series-top .swatch{width:11px;height:11px;border-radius:3px;cursor:pointer;box-shadow:0 0 8px var(--c)}
+  .series-top .nm{font-weight:600;font-size:13px;letter-spacing:.5px}
+  .series-top .v{margin-left:auto;color:var(--muted)}
+  .eye{display:inline-flex;align-items:center;cursor:pointer;color:var(--muted);transition:.15s;flex-shrink:0}
+  .eye:hover{color:var(--cyan)}
+  .eye .ic{width:16px;height:16px;display:block}
+  .eye.off{color:var(--dim)}
+  .eye-head{margin-left:12px}
+  .series-axis{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
+  .series-axis input[type=number]{width:52px;padding:3px 5px}
+
+  .cmd-bar{display:flex;align-items:center;gap:9px;padding:11px 18px;flex-wrap:wrap;flex-shrink:0;
+    background:linear-gradient(180deg,rgba(12,18,30,.6),rgba(10,15,24,.85));
+    border-top:1px solid var(--border)}
+  .cmd-bar input[type=text]{flex:1;min-width:140px}
+  .quick{display:flex;gap:7px;align-items:center;
+    padding:4px 9px;border:1px solid var(--border);border-radius:9px;background:rgba(6,10,18,.4)}
+  .quick label{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted)}
+
+  #console{height:130px;background:#03060c;border-top:1px solid var(--border);overflow-y:auto;
+    padding:9px 18px;font-family:'Cascadia Code',Consolas,monospace;font-size:12px;
+    color:var(--muted);white-space:pre-wrap;display:none}
+  #console.show{display:block}
+  .line-tx{color:var(--cyan)} .line-sys{color:var(--amber)}
+
+  .hint{font-size:11px;color:var(--muted);line-height:1.6}
+  .toggle{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none;font-size:12px;color:var(--muted)}
+  .empty{color:var(--muted);text-align:center;padding:50px 20px;font-size:13px;line-height:1.7}
+  ::-webkit-scrollbar{width:9px;height:9px}
+  ::-webkit-scrollbar-thumb{background:rgba(90,120,170,.25);border-radius:5px}
+  ::-webkit-scrollbar-track{background:transparent}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo"></span><b>THERMAL</b><span>LOOP</span></div>
+  <div class="status"><span class="dot" id="dot"></span><span id="statusTxt">offline</span></div>
+  <div class="grow"></div>
+  <label class="hint">baud</label>
+  <select id="baud"><option>115200</option><option>9600</option><option>57600</option><option>230400</option></select>
+  <button id="connectBtn" class="primary">Conectar</button>
+  <button id="demoBtn" title="telemetria mockada (sem ESP)">▶ Demo</button>
+</header>
+
+<div id="cards"></div>
+
+<main>
+  <div id="plots"><div class="empty" id="emptyMsg">⎯ aguardando telemetria ⎯<br>conecta na serial. séries surgem sozinhas no formato <code>&gt;nome:valor</code>.</div></div>
+
+  <aside>
+    <div>
+      <p class="sect-title">⏱ Janela de tempo</p>
+      <div class="row"><input type="number" id="window" value="60" min="5" max="3600" step="5"> <span class="hint">segundos</span></div>
+      <div class="row"><button id="pauseBtn">⏸ Pausar</button><button id="clearBtn">🗑 Limpar</button></div>
+    </div>
+    <div>
+      <p class="sect-title">📈 Séries</p>
+      <div id="seriesList"><div class="hint">nenhuma série ainda</div></div>
+    </div>
+    <div>
+      <p class="sect-title">⚑ Eventos</p>
+      <div class="row"><input type="text" id="evNote" placeholder="nota (opcional)" style="flex:1;min-width:120px"><button id="markBtn" title="tecla M">⚑ Marcar</button></div>
+      <label class="toggle"><input type="checkbox" id="evToggle" checked> mostrar marcadores</label>
+      <div class="hint">degraus de <code>duty</code>/<code>SP</code> marcam sozinhos · hover na tag = detalhe · <b>M</b> crava manual</div>
+    </div>
+    <div>
+      <p class="sect-title">💾 Dados</p>
+      <div class="row"><button id="exportBtn">⬇ Exportar CSV</button></div>
+      <label class="toggle"><input type="checkbox" id="consoleToggle"> console serial cru</label>
+    </div>
+  </aside>
+</main>
+
+<div class="cmd-bar">
+  <div class="quick"><label>setpoint</label><input type="number" id="spInput" value="35" step="0.5"><button data-send="sp">Set</button></div>
+  <div class="quick"><button data-send="on">ON</button><button data-send="off">OFF</button></div>
+  <input type="text" id="cmdInput" placeholder="comando livre + Enter   (h0.2 · d30 · 40)">
+  <button id="sendBtn" class="primary">Enviar</button>
+</div>
+<div id="console"></div>
+
+<script>
+const COLORS=['#2ee6e6','#ff2bd1','#3df58a','#ff9f1a','#b56bff','#4d9fff','#ff5c5c','#b6f25c'];
+const series=new Map();
+const events=[];          // {t,label,color,detail} — marcadores no eixo do tempo
+let showEvents=true;
+const EVENT_MAX=500;
+let port,reader,writer,keepReading=false,paused=false;
+let colorIdx=0,t0=performance.now();
+const $=id=>document.getElementById(id);
+const plots=$('plots'),seriesList=$('seriesList'),consoleEl=$('console'),cards=$('cards');
+
+// ---------- Web Serial ----------
+async function connect(){
+  if(!('serial'in navigator)){alert('Web Serial não suportado. Use Chrome ou Edge.');return;}
+  try{
+    port=await navigator.serial.requestPort();
+    await port.open({baudRate:parseInt($('baud').value)});
+    writer=port.writable.getWriter(); keepReading=true; setStatus(true); readLoop();
+  }catch(e){logSys('erro ao conectar: '+e.message);}
+}
+async function disconnect(){
+  keepReading=false;
+  try{if(reader){await reader.cancel();reader.releaseLock();}}catch(e){}
+  try{if(writer){writer.releaseLock();}}catch(e){}
+  try{if(port){await port.close();}}catch(e){}
+  port=null; setStatus(false);
+}
+async function readLoop(){
+  const dec=new TextDecoderStream(); port.readable.pipeTo(dec.writable).catch(()=>{});
+  reader=dec.readable.getReader(); let buf='';
+  while(keepReading){
+    let res; try{res=await reader.read();}catch(e){break;}
+    if(res.done)break; buf+=res.value; let nl;
+    while((nl=buf.indexOf('\n'))>=0){const line=buf.slice(0,nl).replace(/\r$/,'');buf=buf.slice(nl+1);handleLine(line);}
+  }
+}
+
+// ---------- parse ----------
+function handleLine(line){
+  if(!line.length)return;
+  if(line[0]==='>'){
+    const body=line.slice(1),c=body.indexOf(':'); if(c<0)return;
+    let name=body.slice(0,c).trim(),rest=body.slice(c+1).trim(),unit='';
+    const u=rest.indexOf('§'); if(u>=0){unit=rest.slice(u+1);rest=rest.slice(0,u);}
+    const v=parseFloat(rest); if(!isNaN(v))push(name,v,unit);
+  }else logRx(line);
+}
+function push(name,v,unit){
+  let s=series.get(name);
+  const isNew=!s;
+  if(!s){
+    s={color:COLORS[colorIdx++%COLORS.length],visible:true,auto:true,min:0,max:1,data:[],unit:unit||guessUnit(name),last:v};
+    series.set(name,s); buildSeriesUI(); buildCards();
+  }
+  const prev=s.last;
+  s.last=v; if(unit&&!s.unit)s.unit=unit;
+  if(paused)return;
+  const t=(performance.now()-t0)/1000; s.data.push({t,v}); trim(s,t);
+  // marcador automático: degrau de duty ou setpoint
+  if(!isNew&&v!==prev){
+    if(name.toLowerCase()==='duty')
+      addEvent(t,`duty ${fmt(v)}%`,s.color,`duty ${fmt(prev)} → ${fmt(v)} %`);
+    else if(name.toUpperCase()==='SP')
+      addEvent(t,`SP ${fmt(v)}`,s.color,`setpoint ${fmt(prev)} → ${fmt(v)} °C`);
+    else if(name.toLowerCase()==='fan')
+      addEvent(t,v?'fan ON':'fan OFF','#4d9fff',`ventoinha ${v?'ligada':'desligada'} (DV)`);
+  }
+  trimEvents(t);
+}
+// ---------- eventos / marcadores ----------
+function addEvent(t,label,color,detail){
+  events.push({t,label,color:color||'#9fb3d0',detail:detail||label});
+  while(events.length>EVENT_MAX)events.shift();
+}
+function trimEvents(now){const w=parseFloat($('window').value)||60,cut=now-w-2;
+  let i=0;while(i<events.length&&events[i].t<cut)i++; if(i>0)events.splice(0,i);}
+function markNow(){const t=(performance.now()-t0)/1000;
+  const note=($('evNote').value||'').trim();
+  addEvent(t,note||'marca','#cdd9ee',note||'marcador manual');
+  $('evNote').value='';}
+function guessUnit(n){n=n.toLowerCase();
+  if(n.includes('duty'))return '%'; if(n==='i')return 'mA'; if(n==='p')return 'mW';
+  if(n.includes('bus')||n.includes('pt100'))return 'V'; if(n.startsWith('t')||n==='sp')return '°C'; return '';}
+function trim(s,now){const w=parseFloat($('window').value)||60,cut=now-w;
+  let i=0;while(i<s.data.length&&s.data[i].t<cut)i++; if(i>0)s.data.splice(0,i);}
+
+// ---------- stat cards ----------
+function buildCards(){
+  cards.innerHTML='';
+  for(const[name,s]of series){
+    const el=document.createElement('div'); el.className='card'; el.style.setProperty('--c',s.color);
+    el.innerHTML=`<div class="lbl">${name}</div><div class="val mono"><span data-card="${name}">--</span><small>${s.unit||''}</small></div>`;
+    cards.appendChild(el);
+  }
+}
+
+// ---------- series UI ----------
+function buildSeriesUI(){
+  if(series.size===0){seriesList.innerHTML='<div class="hint">nenhuma série ainda</div>';return;}
+  seriesList.innerHTML='';
+  for(const[name,s]of series){
+    const item=document.createElement('div');item.className='series-item';item.dataset.item=name;
+    item.style.opacity=s.visible?'1':'.5';
+    item.innerHTML=`
+      <div class="series-top">
+        <span class="eye ${s.visible?'':'off'}" data-eye="${name}" title="ocultar/mostrar">${eyeSVG(s.visible)}</span>
+        <span class="swatch" style="--c:${s.color};background:${s.color}"></span>
+        <span class="nm">${name}</span><span class="v mono" data-v="${name}">--</span></div>
+      <label class="series-axis"><input type="checkbox" ${s.auto?'checked':''} data-auto="${name}"> autoscale</label>
+      <div class="series-axis">min <input type="number" data-min="${name}" value="${fmt(s.min)}" ${s.auto?'disabled':''}>
+        max <input type="number" data-max="${name}" value="${fmt(s.max)}" ${s.auto?'disabled':''}></div>`;
+    item.querySelector('.eye').onclick=()=>toggleSeries(name);
+    item.querySelector(`[data-auto="${name}"]`).onchange=e=>{s.auto=e.target.checked;
+      item.querySelector(`[data-min="${name}"]`).disabled=s.auto;item.querySelector(`[data-max="${name}"]`).disabled=s.auto;};
+    item.querySelector(`[data-min="${name}"]`).onchange=e=>s.min=parseFloat(e.target.value);
+    item.querySelector(`[data-max="${name}"]`).onchange=e=>s.max=parseFloat(e.target.value);
+    seriesList.appendChild(item);
+  }
+  renderPanels();
+}
+function renderPanels(){
+  $('emptyMsg')?.remove();
+  for(const[name,s]of series){
+    let p=document.getElementById('panel-'+cssId(name));
+    if(s.visible&&!p){
+      p=document.createElement('div');p.className='panel';p.id='panel-'+cssId(name);
+      p.innerHTML=`<div class="panel-head">
+          <span class="bar" style="--c:${s.color}"></span>
+          <span class="panel-name">${name}</span><span class="panel-sub">${s.unit||''}</span>
+          <span class="legend">atual <span class="lv mono" style="--c:${s.color}" data-pv="${name}">--</span></span>
+          <span class="eye eye-head" title="ocultar gráfico">${eyeSVG(true)}</span>
+        </div><div class="canvas-wrap"><canvas data-c="${name}"></canvas></div>`;
+      plots.appendChild(p);
+      p.querySelector('.eye-head').onclick=()=>toggleSeries(name);
+      const cv=p.querySelector('canvas');
+      cv.addEventListener('pointermove',e=>{s._mx=e.offsetX;});
+      cv.addEventListener('pointerleave',()=>{s._mx=null;});
+    }else if(!s.visible&&p)p.remove();
+  }
+}
+
+// ---------- render ----------
+function draw(){
+  for(const[name,s]of series){
+    const cv=document.querySelector(`canvas[data-c="${name}"]`);
+    if(cv&&s.visible)drawSeries(cv,s);
+    setTxt(`[data-pv="${name}"]`,fmt(s.last));
+    setTxt(`[data-v="${name}"]`,fmt(s.last));
+    setTxt(`[data-card="${name}"]`,fmt(s.last));
+  }
+  requestAnimationFrame(draw);
+}
+function setTxt(sel,v){const e=document.querySelector(sel);if(e)e.textContent=v;}
+
+function drawSeries(cv,s){
+  const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
+  if(!w||!h)return;
+  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
+  const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+  const padL=52,padR=16,padT=12,padB=22,pw=w-padL-padR,ph=h-padT-padB;
+  if(pw<=0||ph<=0)return;
+  const win=parseFloat($('window').value)||60,now=(performance.now()-t0)/1000,tMin=now-win,tMax=now;
+
+  // escala Y com "nice numbers" (eixos arredondados)
+  let lo,hi,step;
+  if(s.auto){
+    lo=Infinity;hi=-Infinity;
+    for(const p of s.data){if(p.t<tMin)continue;if(p.v<lo)lo=p.v;if(p.v>hi)hi=p.v;}
+    if(!isFinite(lo)){lo=0;hi=1;}
+    const sc=niceScale(lo,hi,5); lo=sc.min;hi=sc.max;step=sc.step; s.min=lo;s.max=hi;
+  }else{lo=s.min;hi=s.max;if(lo>=hi)hi=lo+1;step=(hi-lo)/4;}
+  const yMin=lo,yMax=hi;
+  const X=t=>padL+((t-tMin)/(tMax-tMin))*pw, Y=v=>padT+ph-((v-yMin)/(yMax-yMin))*ph;
+
+  // grid + labels Y (ticks arredondados)
+  ctx.font='10px Consolas,monospace';ctx.lineWidth=1;
+  ctx.strokeStyle='rgba(90,120,170,.10)';ctx.fillStyle='#52617a';ctx.textBaseline='middle';ctx.textAlign='right';
+  for(let v=yMin;v<=yMax+step*1e-6;v+=step){const yy=Y(v);
+    ctx.beginPath();ctx.moveTo(padL,yy);ctx.lineTo(w-padR,yy);ctx.stroke();ctx.fillText(fmt(v),padL-7,yy);}
+  // labels X (tempo relativo)
+  ctx.textAlign='center';ctx.textBaseline='top';
+  for(let i=0;i<=4;i++){const xx=padL+pw*i/4,tv=tMin+(tMax-tMin)*i/4;
+    ctx.fillText('-'+(now-tv).toFixed(0)+'s',xx,h-padB+6);}
+  // moldura
+  ctx.strokeStyle='rgba(90,120,170,.16)';ctx.strokeRect(padL+.5,padT+.5,pw,ph);
+
+  const pts=s.data.filter(p=>p.t>=tMin-2);
+  // clip na área do plot (nada vaza pros eixos)
+  ctx.save();ctx.beginPath();ctx.rect(padL,padT,pw,ph);ctx.clip();
+  if(pts.length>1){
+    const grad=ctx.createLinearGradient(0,padT,0,padT+ph);
+    grad.addColorStop(0,hexA(s.color,.32));grad.addColorStop(1,hexA(s.color,0));
+    ctx.beginPath();ctx.moveTo(X(pts[0].t),padT+ph);
+    for(const p of pts)ctx.lineTo(X(p.t),Y(p.v));
+    ctx.lineTo(X(pts[pts.length-1].t),padT+ph);ctx.closePath();ctx.fillStyle=grad;ctx.fill();
+    ctx.save();ctx.shadowColor=s.color;ctx.shadowBlur=9;
+    ctx.strokeStyle=s.color;ctx.lineWidth=2;ctx.lineJoin='round';ctx.lineCap='round';
+    ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(X(p.t),Y(p.v)):ctx.moveTo(X(p.t),Y(p.v)));ctx.stroke();ctx.restore();
+  }
+  ctx.restore();
+
+  // ponto atual
+  if(pts.length){const last=pts[pts.length-1];
+    ctx.save();ctx.shadowColor=s.color;ctx.shadowBlur=12;ctx.fillStyle=s.color;
+    ctx.beginPath();ctx.arc(X(last.t),Y(last.v),3,0,7);ctx.fill();ctx.restore();}
+
+  // marcadores de evento (linha vertical + tag)
+  if(showEvents)drawEvents(ctx,X,padL,padR,padT,ph,w,now,tMin,tMax,s._mx);
+
+  // crosshair + tooltip seguindo o cursor
+  if(s._mx!=null&&s._mx>=padL&&s._mx<=w-padR&&pts.length){
+    const tCur=tMin+((s._mx-padL)/pw)*(tMax-tMin);
+    let best=pts[0],bd=1e9; for(const p of pts){const d=Math.abs(p.t-tCur);if(d<bd){bd=d;best=p;}}
+    const px=X(best.t),py=Y(best.v);
+    ctx.strokeStyle='rgba(170,200,240,.22)';ctx.lineWidth=1;ctx.setLineDash([4,4]);
+    ctx.beginPath();ctx.moveTo(px,padT);ctx.lineTo(px,padT+ph);ctx.stroke();ctx.setLineDash([]);
+    ctx.save();ctx.shadowColor=s.color;ctx.shadowBlur=10;ctx.fillStyle=s.color;
+    ctx.beginPath();ctx.arc(px,py,3.5,0,7);ctx.fill();ctx.restore();
+    const v1=fmt(best.v)+(s.unit?' '+s.unit:''),v2='-'+(now-best.t).toFixed(1)+'s';
+    ctx.font='11px Consolas,monospace';
+    const bw=Math.max(ctx.measureText(v1).width,ctx.measureText(v2).width)+16;
+    let bx=px+12; if(bx+bw>w-padR)bx=px-12-bw; const by=padT+6;
+    ctx.fillStyle='rgba(8,13,22,.94)';ctx.strokeStyle=hexA(s.color,.55);ctx.lineWidth=1;
+    roundRect(ctx,bx,by,bw,33,6);ctx.fill();ctx.stroke();
+    ctx.textAlign='left';ctx.textBaseline='top';
+    ctx.fillStyle=s.color;ctx.fillText(v1,bx+8,by+5);
+    ctx.fillStyle='#7e8ba3';ctx.fillText(v2,bx+8,by+18);
+  }
+}
+
+// ---------- comandos ----------
+async function send(text){
+  if(demo.active){logTx(text);demoCmd(text);return;}
+  if(!writer){logSys('não conectado');return;}
+  await writer.write(new TextEncoder().encode(text+'\n'));logTx(text);}
+function quickSend(k){
+  if(k==='sp')send($('spInput').value);
+  else if(k==='on')send('on'); else if(k==='off')send('off');
+  else if(k==='fanon')send('fan on'); else if(k==='fanoff')send('fan off');}
+
+// ---------- CSV ----------
+function exportCSV(){
+  const names=[...series.keys()]; if(!names.length){alert('sem dados');return;}
+  const rows=new Map();
+  for(const name of names)for(const p of series.get(name).data){
+    const k=p.t.toFixed(2); if(!rows.has(k))rows.set(k,{}); rows.get(k)[name]=p.v;}
+  const keys=[...rows.keys()].sort((a,b)=>a-b);
+  let csv='t_s,'+names.join(',')+'\n';
+  for(const k of keys){const r=rows.get(k);csv+=k+','+names.map(n=>r[n]!==undefined?r[n]:'').join(',')+'\n';}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download='thermal_'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.csv';a.click();
+}
+
+// ---------- helpers ----------
+function setStatus(on){$('dot').classList.toggle('on',on);
+  $('statusTxt').textContent=on?'online':'offline';
+  $('connectBtn').textContent=on?'Desconectar':'Conectar';$('connectBtn').classList.toggle('primary',!on);}
+function fmt(v){if(typeof v!=='number'||!isFinite(v))return '--';
+  const a=Math.abs(v);return a>=100?v.toFixed(0):a>=10?v.toFixed(1):v.toFixed(2);}
+function cssId(n){return n.replace(/[^a-zA-Z0-9_-]/g,'_');}
+function hexA(hex,a){const n=parseInt(hex.slice(1),16);
+  return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;}
+// "nice numbers" → ticks de eixo arredondados (Heckbert)
+function niceNum(range,round){const exp=Math.floor(Math.log10(range)),f=range/Math.pow(10,exp);
+  let nf; if(round)nf=f<1.5?1:f<3?2:f<7?5:10; else nf=f<=1?1:f<=2?2:f<=5?5:10;
+  return nf*Math.pow(10,exp);}
+function niceScale(lo,hi,maxTicks){
+  if(lo===hi){lo-=.5;hi+=.5;} const pad=(hi-lo)*0.08; lo-=pad;hi+=pad;
+  const range=niceNum(hi-lo,false), step=niceNum(range/Math.max(1,maxTicks-1),true);
+  return {min:Math.floor(lo/step)*step, max:Math.ceil(hi/step)*step, step};}
+function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+// desenha marcadores no painel: linha tracejada + tag no topo (detalhe no hover)
+function drawEvents(ctx,X,padL,padR,padT,ph,w,now,tMin,tMax,mx){
+  ctx.save();ctx.font='9px Consolas,monospace';ctx.textBaseline='top';
+  let row=0;
+  for(const ev of events){
+    if(ev.t<tMin||ev.t>tMax)continue;
+    const x=X(ev.t); if(x<padL-1||x>w-padR+1)continue;
+    ctx.strokeStyle=hexA(ev.color,.45);ctx.lineWidth=1;ctx.setLineDash([3,3]);
+    ctx.beginPath();ctx.moveTo(x,padT);ctx.lineTo(x,padT+ph);ctx.stroke();ctx.setLineDash([]);
+    const near=mx!=null&&Math.abs(mx-x)<5;
+    const txt=near?`${ev.detail}  ·  -${(now-ev.t).toFixed(1)}s`:ev.label;
+    const tw=ctx.measureText(txt).width+8;
+    let tx=x+3; if(tx+tw>w-padR)tx=x-3-tw; if(tx<padL)tx=padL;
+    const ty=padT+2+(row%2)*12;                 // alterna 2 linhas p/ não colar
+    ctx.fillStyle=near?'rgba(8,13,22,.96)':hexA(ev.color,.16);
+    ctx.textAlign='left';roundRect(ctx,tx,ty,tw,11,3);ctx.fill();
+    if(near){ctx.strokeStyle=hexA(ev.color,.65);ctx.lineWidth=1;ctx.stroke();}
+    ctx.fillStyle=ev.color;ctx.fillText(txt,tx+4,ty+1.5);
+    row++;
+  }
+  ctx.restore();
+}
+// ícone olho estilo Fusion 360 (aberto=visível, riscado=oculto)
+function eyeSVG(on){const a='fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+  return on
+    ?`<svg class="ic" viewBox="0 0 24 24" ${a}><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>`
+    :`<svg class="ic" viewBox="0 0 24 24" ${a}><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20C5 20 1 12 1 12a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;}
+// liga/desliga visibilidade da série (sidebar + painel)
+function toggleSeries(name){
+  const s=series.get(name); if(!s)return; s.visible=!s.visible;
+  const item=document.querySelector(`.series-item[data-item="${name}"]`);
+  if(item){item.style.opacity=s.visible?'1':'.5';
+    const eye=item.querySelector('[data-eye]');
+    if(eye){eye.innerHTML=eyeSVG(s.visible);eye.classList.toggle('off',!s.visible);}}
+  renderPanels();
+}
+function logRx(l){appendLog(l,'');}function logTx(l){appendLog('→ '+l,'line-tx');}
+function logSys(l){appendLog('# '+l,'line-sys');}
+function appendLog(t,c){const d=document.createElement('div');if(c)d.className=c;d.textContent=t;
+  consoleEl.appendChild(d);while(consoleEl.children.length>300)consoleEl.removeChild(consoleEl.firstChild);
+  consoleEl.scrollTop=consoleEl.scrollHeight;}
+
+// ---------- eventos ----------
+$('connectBtn').onclick=()=>port?disconnect():connect();
+$('pauseBtn').onclick=()=>{paused=!paused;$('pauseBtn').textContent=paused?'▶ Continuar':'⏸ Pausar';};
+$('clearBtn').onclick=()=>{for(const s of series.values())s.data=[];events.length=0;};
+$('markBtn').onclick=markNow;
+$('evToggle').onchange=e=>showEvents=e.target.checked;
+$('evNote').onkeydown=e=>{if(e.key==='Enter')markNow();};
+document.addEventListener('keydown',e=>{
+  if((e.key==='m'||e.key==='M')&&!/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))markNow();});
+$('exportBtn').onclick=exportCSV;
+$('sendBtn').onclick=()=>{const v=$('cmdInput').value.trim();if(v){send(v);$('cmdInput').value='';}};
+$('cmdInput').onkeydown=e=>{if(e.key==='Enter')$('sendBtn').click();};
+$('spInput').onkeydown=e=>{if(e.key==='Enter')quickSend('sp');};
+$('consoleToggle').onchange=e=>consoleEl.classList.toggle('show',e.target.checked);
+document.querySelectorAll('[data-send]').forEach(b=>b.onclick=()=>quickSend(b.dataset.send));
+
+// ---------- DEMO: telemetria mockada (modelo bang-bang, sem ESP) ----------
+const demo={active:false,timer:null,
+  sp:35, hyst:0.5, heat_duty:80, ctrl:true, fan:false,
+  T:24,            // temp placa (°C) — modelo térmico
+  Tamb:24, R:12, C:40, // R térmico (°C/W), C capacidade (J/°C) → dinâmica lenta p/ gravação
+  duty:0};
+function demoCmd(text){
+  const t=text.trim().toLowerCase();
+  if(t==='on'){demo.ctrl=true;logSys('controle ON');}
+  else if(t==='off'){demo.ctrl=false;logSys('controle OFF (duty=0)');}
+  else if(t==='fan on'){demo.fan=true;logSys('ventoinha -> ON');}
+  else if(t==='fan off'){demo.fan=false;logSys('ventoinha -> OFF');}
+  else if(t[0]==='h'){const v=parseFloat(t.slice(1));if(!isNaN(v)){demo.hyst=v;logSys('histerese = '+v.toFixed(2)+'C');}}
+  else if(t[0]==='d'){const v=parseFloat(t.slice(1));if(!isNaN(v)){demo.heat_duty=v;logSys('heat_duty = '+v.toFixed(0)+'%');}}
+  else{const v=parseFloat(t);if(!isNaN(v)){demo.sp=v;logSys('setpoint = '+v.toFixed(1)+'C');}}
+}
+function demoTick(){
+  const d=demo, dt=0.2, Pmax=10; // aquecedor full duty (limitado p/ ramp lento)
+  // bang-bang com histerese
+  if(d.ctrl){
+    if(d.T < d.sp-d.hyst) d.duty=d.heat_duty;
+    else if(d.T > d.sp+d.hyst) d.duty=0;
+  }else d.duty=0;
+  // modelo térmico 1ª ordem: C dT = Pin - (T-Tamb)/R
+  const cool=d.fan?d.R*0.45:d.R;        // ventoinha baixa R térmico → esfria mais rápido
+  const Pin=Pmax*d.duty/100;
+  d.T += dt*(Pin - (d.T-d.Tamb)/cool)/d.C;
+  d.T += (Math.random()-0.5)*0.03;       // ruído sensor
+  // elétrica: heater 4Ω alim. ~7V efetivo no full duty
+  const Vh=7*d.duty/100, I=d.duty?Vh/4*1000:0, P=Vh*I; // mA, mW
+  const noise=()=>(Math.random()-0.5);
+  // pt100 (~PT100 2-fios cond. típico) → ~tensão sobe c/ temp; mock linear
+  const pt100=0.500+(d.T-24)*0.0039 + noise()*0.0005;
+  const bus=11.9+noise()*0.02;
+  // injeta nas mesmas linhas que o firmware emite
+  handleLine('>SP:'+d.sp.toFixed(1));
+  handleLine('>duty:'+d.duty.toFixed(1));
+  handleLine('>fan:'+(d.fan?1:0));
+  handleLine('>bus:'+bus.toFixed(2));
+  handleLine('>I:'+I.toFixed(1));
+  handleLine('>P:'+P.toFixed(1));
+  handleLine('>pt100:'+pt100.toFixed(3));
+  handleLine('>T:'+d.T.toFixed(2));
+  handleLine('>Tdht:'+(d.T+noise()*0.15).toFixed(1)); // DHT segue PT100 (mesmo corpo térmico)
+}
+function toggleDemo(){
+  demo.active=!demo.active;
+  if(demo.active){
+    if(port)disconnect();
+    setStatus(true);$('statusTxt').textContent='demo';
+    $('demoBtn').textContent='⏹ Demo';$('demoBtn').classList.add('primary');
+    demo.sp=parseFloat($('spInput').value)||35;
+    demo.timer=setInterval(demoTick,200);
+    logSys('modo demo — telemetria mockada (bang-bang). comandos funcionam.');
+  }else{
+    clearInterval(demo.timer);demo.timer=null;setStatus(false);
+    $('demoBtn').textContent='▶ Demo';$('demoBtn').classList.remove('primary');
+    logSys('demo parado.');
+  }
+}
+$('demoBtn').onclick=toggleDemo;
+
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>

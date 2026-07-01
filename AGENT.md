@@ -42,9 +42,11 @@ Uma câmara isolada termicamente onde:
 
 | Tipo | Variável | Implementação |
 |------|----------|---------------|
-| **PV** (Process Variable) | Temperatura interna do ar | PT100 + Ponte de Wheatstone + InAmp + Filtro PB + ADC |
-| **MV** (Manipulated Variable) | Potência da resistência de aquecimento | PWM ESP32 → Optoacoplador → MOSFET → Resistência |
+| **PV** (Process Variable) | Temperatura interna do ar | PT100 + Ponte de Wheatstone + InAmp (AD620) + ADC |
+| **MV** (Manipulated Variable) | Potência da resistência de aquecimento | PWM ESP32 → Optoacoplador → Driver push-pull (BC546/BC556) → MOSFET → Resistência |
 | **DV** (Disturbance Variable) | Resfriamento convectivo | Módulo Peltier + Ventoinha |
+
+> **Sensor de corrente adicionado:** INA219 (I²C) monitora corrente/potência entregue à resistência. Útil para caracterização da planta.
 
 ### 2.2 Faixa de Operação
 
@@ -56,29 +58,41 @@ Uma câmara isolada termicamente onde:
 ### 2.3 Diagrama de Blocos
 
 ```
-┌─────────┐    ┌──────────────┐    ┌────────┐    ┌─────────┐    ┌──────┐
-│  PT100  │───▶│ Ponte de     │───▶│ InAmp  │───▶│ Filtro  │───▶│ ADC  │
-│  3 fios │    │ Wheatstone   │    │ G≈20   │    │ PB ~1Hz │    │ESP32 │
-└─────────┘    └──────────────┘    └────────┘    └─────────┘    └──┬───┘
-     ▲                                                              │
-     │                                                              ▼
-     │                                                       ┌──────────┐
-     │                                                       │ PID      │
-     │                                                       │ Digital  │
-     │                                                       └─────┬────┘
-     │                                                             │
-     │                                                             ▼ (PWM)
-┌────┴─────────────────────────────────────────┐        ┌──────────────┐
-│            CÂMARA TÉRMICA                    │        │Optoacoplador │
-│   ┌─────────────┐         ┌──────────────┐   │        └──────┬───────┘
-│   │ Resistência │◀────────│  Ventoinha   │   │               │
-│   │ 10Ω / 25W   │         │  + Peltier   │   │               ▼
-│   └─────────────┘         └──────────────┘   │        ┌──────────────┐
-│         ▲                                    │◀───────│   MOSFET     │
-│         │                                    │        │   IRLZ44N    │
-└─────────┼────────────────────────────────────┘        └──────────────┘
+┌─────────┐    ┌──────────────┐    ┌────────┐    ┌──────┐
+│  PT100  │───▶│ Ponte de     │───▶│ AD620  │───▶│ ADC  │
+│  3 fios │    │ Wheatstone   │    │ InAmp  │    │ESP32 │
+└─────────┘    └──────────────┘    └────────┘    └──┬───┘
+     ▲                                               │
+     │                                               ▼
+     │                                        ┌──────────┐
+     │                                        │ PID      │
+     │                                        │ Digital  │
+     │                                        └─────┬────┘
+     │                                              │
+     │                                              ▼ (PWM)
+     │                                       ┌──────────────┐
+     │                                       │Optoacoplador │
+     │                                       │   PC817      │
+     │                                       └──────┬───────┘
+     │                                              ▼
+     │                                       ┌──────────────┐
+     │                                       │ Driver gate  │
+     │                                       │ BC546/BC556  │
+     │                                       └──────┬───────┘
+     │                                              ▼
+┌────┴─────────────────────────────────────────┐  ┌──────────────┐
+│            CÂMARA TÉRMICA                    │  │   MOSFET     │
+│   ┌─────────────┐         ┌──────────────┐   │  │   IRFZ44N    │
+│   │ Resistência │◀────────│  Ventoinha   │   │  └──────┬───────┘
+│   │ 4Ω (2×2Ω)   │         │  + Peltier   │   │         │
+│   └─────────────┘         └──────────────┘   │◀────────┘
+│         ▲                                    │   (via INA219)
+│         │                                    │
+└─────────┼────────────────────────────────────┘
        12V DC
 ```
+
+> **Nota:** o filtro PB ativo Sallen-Key projetado anteriormente **não consta no esquemático atual** (foto de 18/jun). Decidir se será adicionado ou se a filtragem fica por média de amostras no firmware (ver `main.cpp`, média de 64 leituras).
 
 ---
 
@@ -91,12 +105,14 @@ Uma câmara isolada termicamente onde:
 | 1 | Termoresistor PT100 | Classe A/B, ligação 3 fios | 1 | A confirmar (LMM) |
 | 2 | Resistor de precisão | 100Ω, 1% — ponte | 3 | A adquirir |
 | 3 | Trimpot multi-volta | 100Ω — balanceamento ponte | 1 | A adquirir |
-| 4 | Amplificador de Instrumentação | **AD620** ou **INA126** (DIP-8) | 1 | A confirmar com prof. |
-| 5 | Trimpot multi-volta | 5kΩ — ajuste ganho RG | 1 | A adquirir |
-| 6 | Amp. Operacional | TL072 ou LM358 — filtro ativo | 1 | A confirmar (LMM) |
-| 7 | Capacitor cerâmico | 100nF — desacoplamento | 4 | LMM |
-| 8 | Capacitor cerâmico | 10nF — filtro PB | 2 | LMM |
-| 9 | Resistor de precisão | 16kΩ, 1% — filtro PB | 2 | A adquirir |
+| 4 | Amplificador de Instrumentação | **AD620AN** (DIP-8) — *montado* | 1 | **Confirmado (na bancada)** |
+| 5 | Trimpot de ganho RG | multivolta **5kΩ — 3296W-502** (cermet, 25 voltas, 0,5W) | 1 | **Possuímos** |
+| 6 | Capacitor cerâmico | 100nF — desacoplamento (obrigatório no pino 7→GND) | 4 | LMM |
+| 7 | Resistores fixos da ponte | 2× 4,7kΩ (braços superiores) + 1× 100Ω (braço inferior) | 3 | Montado |
+
+> **HISTÓRICO:** o AD623 original **queimou** (jun/2026). Substituído por **AD620AN**. Pinout idêntico (drop-in), mas a **fórmula de ganho muda** (ver §4.3) e o AD620 é peça de fonte simétrica operando aqui em single-supply 5V (swing de saída limitado, não rail-to-rail).
+
+> **NOTA — ponte e ganho:** ponte com **resistores fixos** (2× 4,7kΩ nos braços superiores, 100Ω no inferior) + **PT100** no braço variável. **Não há trimpot de balanceamento** na ponte — o offset DC fixo é absorvido na calibração de 2 pontos do firmware (`sensor.cpp`). Em teste, RG=750Ω deu ganho alto demais → saída saturava em ~1V e o CI esquentava. Ajustar ganho via **trimpot 5kΩ (3296W-502) no RG** (ver §4.3). Verificar desacoplamento 100nF (oscilação aquece o CI).
 
 > **NOTA IMPORTANTE — AD620 vs InAmp discreto:**
 > O professor desta disciplina não gosta de módulos prontos. CIs individuais como o AD620 **provavelmente** são aceitos (são componentes, não módulos), mas existe a possibilidade de ele exigir a montagem do InAmp com 3 AmpOps discretos (2x TL072 + 5 resistores casados 10kΩ 0,1%). **CONFIRMAR ANTES DE COMPRAR.**
@@ -105,14 +121,18 @@ Uma câmara isolada termicamente onde:
 
 | # | Componente | Especificação | Qtd | Status |
 |---|-----------|---------------|-----|--------|
-| 10 | Resistor cerâmico | 10Ω / 25W | 1 | A adquirir |
-| 11 | MOSFET canal-N | **IRLZ44N** (logic-level, NÃO o IRFZ44N!) | 2-5 | **Confirmado kit 5un por R$40** |
-| 12 | Optoacoplador | PC817 ou 4N25 | 2 | A adquirir |
-| 13 | Resistor | 330Ω — limitador LED do opto | 1 | LMM |
-| 14 | Resistor | 220Ω — gate do MOSFET | 1 | LMM |
-| 15 | Resistor pull-down | 10kΩ — gate-source | 1 | LMM |
-| 16 | Diodo | 1N4007 — roda livre | 1 | LMM |
-| 17 | Dissipador | TO-220 pequeno | 1 | A adquirir |
+| 10 | Resistor cerâmico | 2Ω / 25W (2× em série = 4Ω) | 2 | Montado |
+| 11 | MOSFET canal-N | **IRFZ44N** (acionado por driver 12V — ver §4.1) | 1 | Montado |
+| 12 | Optoacoplador | **PC817** | 1 | Montado |
+| 13 | Transistor NPN | **BC546** — driver push-pull (lado high) | 1 | Montado |
+| 14 | Transistor PNP | **BC556** — driver push-pull (lado low) | 1 | Montado |
+| 15 | Resistor | 2× 840Ω paralelo = 420Ω — limitador LED do opto | 2 | Montado |
+| 16 | Resistor | 10Ω — série gate do MOSFET | 1 | Montado |
+| 17 | Resistor | 1kΩ — base/pull do driver | 1 | Montado |
+| 18 | Sensor de corrente | **INA219** (I²C) — mede corrente da resistência | 1 | Montado |
+| 19 | Regulador linear | LM7805 — 12V → 5V analógico | 1 | Montado |
+| 20 | Diodo | 1N4007 — roda livre (se necessário) | 1 | LMM |
+| 21 | Dissipador | TO-220 pequeno | 1 | A adquirir |
 
 ### 3.3 Distúrbio Controlado
 
@@ -145,22 +165,45 @@ Uma câmara isolada termicamente onde:
 
 ## 4. Decisões Técnicas e Justificativas
 
-### 4.1 Por que IRLZ44N (e não IRF540N ou IRFZ44N)?
+### 4.1 Acionamento do MOSFET: IRFZ44N + driver push-pull (BC546/BC556)
 
-**Critério decisivo:** Compatibilidade com tensão lógica do ESP32 (3,3V) e opto-saída (5V).
+**Mudança de abordagem (jun/2026):** o projeto **não** aciona o gate direto do opto. Em vez disso, o opto PC817 controla um **estágio driver push-pull (totem-pole)** com par complementar **BC546 (NPN) + BC556 (PNP)**, alimentado em **12V**. Esse driver é que aciona o gate do MOSFET.
 
-| MOSFET | VGS(th) | Liga com 5V? | Veredito |
-|--------|---------|--------------|----------|
-| IRLZ44N | 1-2V (logic level) | ✅ Satura | **Escolhido** |
-| IRF540N | 2-4V (standard) | ❌ Não satura | Rejeitado |
-| IRFZ44N | 2-4V (standard) | ❌ Não satura | Rejeitado |
+**Topologia do driver:**
+```
+              +12V
+               │
+            C ─┤ BC546 (NPN)   ← fornece corrente: carrega o gate (liga)
+               │
+opto ──┬── bases │── emissores ──[10Ω]── GATE IRFZ44N
+       │       │
+       │    C ─┤ BC556 (PNP)   ← drena corrente: descarrega o gate (desliga)
+       │       │
+      1k      GND
+```
+
+**Por que o driver muda a escolha do MOSFET:**
+Com o gate sendo excitado em **~12V** pelo driver, o **IRFZ44N (standard, VGS(th) 2–4V) satura tranquilamente** — não há mais necessidade de MOSFET logic-level.
+
+| Cenário | MOSFET adequado |
+|--------|------------------|
+| Gate direto do opto (5V) | IRLZ44N (logic-level) — *abordagem antiga* |
+| Gate via driver push-pull (12V) | **IRFZ44N** (standard) — *abordagem atual* |
+
+**Vantagens do push-pull:**
+- Carrega/descarrega a capacitância do gate rapidamente → chaveamento rápido, menos tempo na região linear → MOSFET dissipa menos.
+- Level-shift 5V (opto) → 12V (gate), garantindo saturação plena.
 
 **Justificativa para o relatório:**
-> "Optou-se pelo IRLZ44N (logic-level) em vez do IRF540N tradicional, pois o threshold de gate baixo (1-2V) permite acionamento direto pelo optoacoplador alimentado em 5V, dispensando estágio adicional de driver de gate."
+> "O acionamento do MOSFET emprega um estágio driver push-pull com par complementar BC546/BC556 alimentado em 12V. O driver fornece e drena corrente para a capacitância de gate, acelerando o chaveamento e permitindo o uso do IRFZ44N (standard) com saturação plena, dispensando MOSFET logic-level. O isolamento entre lógica e potência é mantido pelo optoacoplador PC817 a montante do driver."
+
+> ⚠️ **ATENÇÃO — distinção IRLZ44N × IRFZ44N:** esta versão usa **IRFZ44N** *propositalmente*, porque há driver de 12V. Se algum dia o driver for removido e o gate voltar a ser acionado em 5V, será obrigatório trocar para **IRLZ44N** (logic-level).
 
 ### 4.2 Dimensionamento da Ponte de Wheatstone
 
-**Configuração:** Quarter bridge com PT100 e 3 resistores fixos de 100Ω/1%.
+> ⚠️ **DESATUALIZADO — esquemático atual difere.** A foto de 18/jun mostra braços superiores de **4,7kΩ**, braço inferior de **100Ω** e **PT100** no braço variável (sem trimpot de balanceamento), **não** o quarter-bridge de 3×100Ω descrito abaixo. O texto a seguir é o dimensionamento *original* e serve só de referência histórica. **Recalcular** a tensão diferencial real com a topologia montada (impacta diretamente o ganho do AD620 — ver §4.3).
+
+**Configuração (original):** Quarter bridge com PT100 e 3 resistores fixos de 100Ω/1%.
 
 **Equação do PT100 (linearizada):**
 ```
@@ -182,21 +225,38 @@ V_out ≈ 1,25 · (15,4 / 107,79) ≈ 179 mV
 
 ### 4.3 Dimensionamento do Amplificador de Instrumentação
 
-**Objetivo:** Mapear a saída da ponte (≈179mV) para a faixa do ADC do ESP32 (0-3,3V).
+**Objetivo:** Mapear a saída da ponte para a faixa do ADC do ESP32 (0-3,3V).
 
-**Ganho necessário:**
+**CI usado: AD620AN** (o AD623 anterior queimou). Fórmula de ganho:
 ```
-G = 3,3V / 0,179V ≈ 18,4 → arredondar para G = 20
-```
-
-**Resistor RG (para AD620):**
-```
-RG = 49,4kΩ / (G - 1) = 49,4kΩ / 19 ≈ 2,6 kΩ
+AD620:  G = 1 + (49,4kΩ / RG)
+AD623:  G = 1 + (100kΩ  / RG)   ← peça antiga, NÃO usar esta fórmula
 ```
 
-→ Usar **trimpot de 5kΩ** para ajuste fino na bancada.
+**Resultado do 1º teste:** com RG=750Ω → G = 1 + 49,4k/750 ≈ **67**. Saturou (saída presa em ~1V) e o CI esquentou.
+
+**Ajuste de ganho — trimpot multivolta 5kΩ (3296W-502) no RG:**
+```
+RG = 5kΩ   → G = 1 + 49,4k/5k ≈ 11    (ganho mínimo do trimpot)
+RG = 3,6kΩ → G ≈ 14,7
+RG = 2,7kΩ → G ≈ 19,3
+RG = 2,0kΩ → G ≈ 25,7
+```
+> Trimpot W102 (1kΩ) **não serve** para RG: G mínimo ≈ 50 (continuaria saturando).
+
+**Procedimento de bancada:**
+1. Garantir capacitor 100nF entre pino 7 (V+) e GND, junto ao CI (sem ele oscila e esquenta).
+2. RG = trimpot multivolta 5kΩ (3296W-502), começar no ganho mínimo (RG máx).
+3. A 20°C: ajustar para saída ≈ 0,3–0,5V.
+4. A 60°C: conferir que saída chega ≈ 3,0V sem travar.
+5. Se o CI esquentar mesmo com ganho baixo → investigar oscilação/curto/modo-comum, **não é o ganho** (ver §4.3-bis abaixo).
+6. (Opcional) medir o RG final e substituir por resistor fixo 1% mais próximo.
+
+> ⚠️ **Atenção single-supply:** AD620 não é rail-to-rail. Em 5V a saída útil fica ~0,1V a ~3,8V. Não esperar swing até 0V/5V.
 
 ### 4.4 Dimensionamento do Filtro Passa-Baixas
+
+> ⚠️ **Não consta no esquemático atual (18/jun).** Mantido como projeto de referência caso se decida adicionar filtro analógico. Hoje a filtragem é feita por software (média de 64 amostras no `main.cpp`). Decidir: adicionar Sallen-Key em HW ou manter só média digital.
 
 **Topologia:** Sallen-Key, 2ª ordem, ganho unitário (seguidor).
 
@@ -221,17 +281,24 @@ P = V² / R  →  R = V² / P
 ```
 
 Com V = 12V:
-- R = 10Ω → P = 14,4W (corrente = 1,2A) ← **escolhido**
-- R = 5Ω → P = 28,8W (corrente = 2,4A)
+- R = 4Ω (2×2Ω série) → P = 36W (corrente = 3,0A) ← **montado**
+- R = 10Ω → P = 14,4W (corrente = 1,2A)
 
-**Componente final:** Resistor de fio cerâmico **10Ω / 25W**.
+**Componente final:** 2× resistor de fio cerâmico **2Ω / 25W em série** = 4Ω.
+```
+I = V/R = 12/4 = 3,0 A
+P_total = V²/R = 144/4 = 36 W
+P_por_resistor = I²·R = 3,0²·2 = 18 W  (dentro do limite de 25W cada) ✓
+```
+
+> **Atenção térmica:** 36W aquece bem mais que os 14,4W previstos antes. Confirmar que a câmara isolada e a faixa 20–60°C não estouram (resfriamento via Peltier ajuda). Verificar se a fonte 12V suporta 3A só na resistência (+ Peltier ~6A + ventoinhas).
 
 ### 4.6 Otimização do MOSFET
 
-Para corrente de 1,2A no IRLZ44N (capacidade 47A):
-- Operação em ~2,5% da capacidade
-- Dissipação: P = I² · R_DS(on) = 1,2² · 0,022 ≈ 32mW
-- **Praticamente não esquenta**, dissipador pequeno é suficiente
+Para corrente de 3,0A no IRFZ44N (capacidade 49A, R_DS(on) ≈ 0,0175Ω):
+- Operação em ~6% da capacidade
+- Dissipação: P = I² · R_DS(on) = 3,0² · 0,0175 ≈ 158mW
+- **Esquenta pouco**, dissipador TO-220 pequeno é suficiente
 
 ---
 
@@ -470,11 +537,13 @@ float adcToTemperature(int adc) {
 
 ### 11.1 Datasheets críticos
 
-- **IRLZ44N:** Infineon — MOSFET canal-N logic level
-- **AD620:** Analog Devices — Amplificador de Instrumentação
+- **IRFZ44N:** Infineon — MOSFET canal-N standard (acionado por driver 12V)
+- **AD620:** Analog Devices — Amplificador de Instrumentação (G = 1 + 49,4k/RG; fonte simétrica, usado em single-supply 5V)
+- **BC546 / BC556:** par complementar NPN/PNP — driver push-pull de gate
 - **PT100 IEC 60751:** Norma internacional para PT100
 - **PC817:** Sharp — Optoacoplador
-- **TL072 / LM358:** Amplificadores operacionais genéricos
+- **INA219:** Texas Instruments — sensor de corrente/potência I²C
+- **LM7805:** Regulador linear 5V
 
 ### 11.2 Origem do Projeto
 
@@ -497,6 +566,9 @@ float adcToTemperature(int adc) {
 |------|--------|-------|---------|
 | 2026-05-25 | 1.0 | Gustavo + Claude | Criação inicial do documento |
 | 2026-05-25 | 1.1 | Claude | Correção filtro PB: R=16kΩ+C=10nF → R=160kΩ+C=1µF (fc=1Hz correto) |
+| 2026-06-24 | 2.0 | Gustavo + Claude | Sincronizado com esquemático real (foto 18/jun): InAmp AD620→**AD623** (RG=750Ω); MOSFET IRLZ44N→**IRFZ44N** + **driver push-pull BC546/BC556** (12V); resistência 10Ω→**4Ω (2×2Ω/25W)**; adicionado **INA219**; filtro Sallen-Key não consta no esquemático. Flags de recálculo (ponte/ganho/potência) marcadas para validação na bancada. |
+| 2026-06-24 | 2.1 | Gustavo + Claude | **AD623 queimou** → substituído por **AD620AN** (drop-in, mas G = 1 + 49,4k/RG e single-supply). 1º teste com RG=750Ω deu G≈67: saturou (~1V) e esquentou. Ajuste de ganho via **trimpot multivolta 10kΩ** no RG + desacoplamento 100nF obrigatório. Funcionamento confirmado, falta calibrar ganho. |
+| 2026-06-24 | 2.2 | Gustavo + Claude | Correção: ponte usa **resistores fixos** (2×4,7kΩ + 100Ω) + PT100, **sem trimpot de balanceamento** (offset tratado no firmware). Trimpot do RG definido: **5kΩ 3296W-502** (possuímos). W102/1kΩ descartado (G mín ≈ 50). **DECISÃO EM ABERTO p/ próxima conversa:** seguir com trimpot no RG ou calcular ganho e usar resistor fixo. |
 
 ---
 
