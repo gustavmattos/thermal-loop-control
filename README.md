@@ -32,6 +32,21 @@ Câmara isolada onde uma **resistência aquece** o ar e um **Peltier + ventoinha
 
 ---
 
+## 📷 Protótipo Físico
+
+Caixa fechada em **placas de policarbonato**, com as **2 ventoinhas**, o **Peltier** (dissipador AMD no lado quente) e os **resistores de potência** já montados. A protoboard fica na tampa: ESP32 + INA219 + AD620 + driver push-pull.
+
+<div align="center">
+
+| Vista geral | Detalhe interno |
+|:---:|:---:|
+| ![Protótipo — vista geral](docs/images/prototipo-caixa-2026-07-01-a.jpeg) | ![Protótipo — detalhe interno](docs/images/prototipo-caixa-2026-07-01-b.jpeg) |
+| Câmara + eletrônica na tampa | Ventoinha interna, resistores cerâmicos e cooler do Peltier |
+
+</div>
+
+---
+
 ## 🔁 Fluxo do Sistema
 
 Do sensor ao atuador, com a malha fechada pelo firmware:
@@ -109,7 +124,7 @@ flowchart LR
 
 Circuito efetivamente montado na bancada. Detalhes que divergem do desenho:
 
-- **InAmp:** o desenho marca **AD623**, mas essa peça **queimou** e foi trocada por **AD620AN** (drop-in, porém `G = 1 + 49,4k/RG` e single-supply). O `RG = 750 Ω` (2×1,5k ∥) do desenho deu ganho ≈ 67 → **saturou**; será ajustado por **trimpot 5 kΩ (3296W-502)**.
+- **InAmp:** o desenho marca **AD623**, mas essa peça **queimou** e foi trocada por **AD620AN** (drop-in, porém `G = 1 + 49,4k/RG` e single-supply). O `RG = 750 Ω` (2×1,5k ∥) do desenho deu ganho ≈ 67 → **saturou**; será trocado por **resistor fixo** (sem trimpot), valor a definir (alvo `G ≈ 11–26`).
 - **Ponte:** braços fixos **2×4,7 kΩ + 100 Ω** + PT100 no braço variável, **sem trimpot de balanceamento** (offset tratado na calibração 2 pontos do firmware).
 - **Filtro Sallen-Key** projetado **não** consta no desenho — filtragem hoje é por média de 64 amostras em software.
 
@@ -127,7 +142,7 @@ Circuito efetivamente montado na bancada. Detalhes que divergem do desenho:
        (A)─────┐  ┌─────(B)      │
              ┌─▼──▼─┐            │
              │ AD620 │◀──────────┘
-             │ RG ───┤◀── Trimpot 5kΩ → G ajustável (~11–26)
+             │ RG ───┤◀── Resistor fixo → G ≈ 11–26 (valor a definir)
              │  Vout │
              └───┬───┘
                  ▼
@@ -275,8 +290,9 @@ pio run -e relaytest -t upload   # teste isolado do relé (DV)
 | Filtro passa-baixas (HW ou só software) | ⬜ |
 | Distúrbio (DV) — relé no GPIO26 *(firmware pronto)* | ⬜ |
 | PID firmware | ⬜ |
+| Caixa estrutural (policarbonato, fans + Peltier + resistores) | ✅ |
 | Caracterização da planta (degrau) + sintonia | ⬜ |
-| Caixa estrutural + documentar resultados | ⬜ |
+| Documentar resultados | ⬜ |
 
 ---
 

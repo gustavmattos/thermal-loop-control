@@ -106,13 +106,13 @@ Uma câmara isolada termicamente onde:
 | 2 | Resistor de precisão | 100Ω, 1% — ponte | 3 | A adquirir |
 | 3 | Trimpot multi-volta | 100Ω — balanceamento ponte | 1 | A adquirir |
 | 4 | Amplificador de Instrumentação | **AD620AN** (DIP-8) — *montado* | 1 | **Confirmado (na bancada)** |
-| 5 | Trimpot de ganho RG | multivolta **5kΩ — 3296W-502** (cermet, 25 voltas, 0,5W) | 1 | **Possuímos** |
+| 5 | Resistor de ganho RG | **fixo 1%** (sem trimpot) — valor a definir p/ G≈11–26 | 1 | A definir |
 | 6 | Capacitor cerâmico | 100nF — desacoplamento (obrigatório no pino 7→GND) | 4 | LMM |
 | 7 | Resistores fixos da ponte | 2× 4,7kΩ (braços superiores) + 1× 100Ω (braço inferior) | 3 | Montado |
 
 > **HISTÓRICO:** o AD623 original **queimou** (jun/2026). Substituído por **AD620AN**. Pinout idêntico (drop-in), mas a **fórmula de ganho muda** (ver §4.3) e o AD620 é peça de fonte simétrica operando aqui em single-supply 5V (swing de saída limitado, não rail-to-rail).
 
-> **NOTA — ponte e ganho:** ponte com **resistores fixos** (2× 4,7kΩ nos braços superiores, 100Ω no inferior) + **PT100** no braço variável. **Não há trimpot de balanceamento** na ponte — o offset DC fixo é absorvido na calibração de 2 pontos do firmware (`sensor.cpp`). Em teste, RG=750Ω deu ganho alto demais → saída saturava em ~1V e o CI esquentava. Ajustar ganho via **trimpot 5kΩ (3296W-502) no RG** (ver §4.3). Verificar desacoplamento 100nF (oscilação aquece o CI).
+> **NOTA — ponte e ganho:** ponte com **resistores fixos** (2× 4,7kΩ nos braços superiores, 100Ω no inferior) + **PT100** no braço variável. **Não há trimpot de balanceamento** na ponte — o offset DC fixo é absorvido na calibração de 2 pontos do firmware (`sensor.cpp`). Em teste, RG=750Ω deu ganho alto demais → saída saturava em ~1V e o CI esquentava. Ganho fixado por **resistor fixo 1% no RG** (sem trimpot — decidido 01/jul), valor a definir p/ G≈11–26 (ver §4.3). Verificar desacoplamento 100nF (oscilação aquece o CI).
 
 > **NOTA IMPORTANTE — AD620 vs InAmp discreto:**
 > O professor desta disciplina não gosta de módulos prontos. CIs individuais como o AD620 **provavelmente** são aceitos (são componentes, não módulos), mas existe a possibilidade de ele exigir a montagem do InAmp com 3 AmpOps discretos (2x TL072 + 5 resistores casados 10kΩ 0,1%). **CONFIRMAR ANTES DE COMPRAR.**
@@ -235,18 +235,18 @@ AD623:  G = 1 + (100kΩ  / RG)   ← peça antiga, NÃO usar esta fórmula
 
 **Resultado do 1º teste:** com RG=750Ω → G = 1 + 49,4k/750 ≈ **67**. Saturou (saída presa em ~1V) e o CI esquentou.
 
-**Ajuste de ganho — trimpot multivolta 5kΩ (3296W-502) no RG:**
+**Ajuste de ganho — resistor FIXO 1% no RG (sem trimpot, decidido 01/jul). Valor a definir:**
 ```
-RG = 5kΩ   → G = 1 + 49,4k/5k ≈ 11    (ganho mínimo do trimpot)
+RG = 4,7kΩ → G = 1 + 49,4k/4,7k ≈ 11,5
 RG = 3,6kΩ → G ≈ 14,7
 RG = 2,7kΩ → G ≈ 19,3
 RG = 2,0kΩ → G ≈ 25,7
 ```
-> Trimpot W102 (1kΩ) **não serve** para RG: G mínimo ≈ 50 (continuaria saturando).
+> Medir ΔV real da ponte (20–60°C) antes de fixar RG; escolher G que leve o topo da faixa a ~3,0V sem saturar (single-supply).
 
 **Procedimento de bancada:**
 1. Garantir capacitor 100nF entre pino 7 (V+) e GND, junto ao CI (sem ele oscila e esquenta).
-2. RG = trimpot multivolta 5kΩ (3296W-502), começar no ganho mínimo (RG máx).
+2. RG = resistor fixo 1% (sem trimpot); começar por um valor de G baixo (~11) e subir se faltar swing.
 3. A 20°C: ajustar para saída ≈ 0,3–0,5V.
 4. A 60°C: conferir que saída chega ≈ 3,0V sem travar.
 5. Se o CI esquentar mesmo com ganho baixo → investigar oscilação/curto/modo-comum, **não é o ganho** (ver §4.3-bis abaixo).
@@ -568,7 +568,8 @@ float adcToTemperature(int adc) {
 | 2026-05-25 | 1.1 | Claude | Correção filtro PB: R=16kΩ+C=10nF → R=160kΩ+C=1µF (fc=1Hz correto) |
 | 2026-06-24 | 2.0 | Gustavo + Claude | Sincronizado com esquemático real (foto 18/jun): InAmp AD620→**AD623** (RG=750Ω); MOSFET IRLZ44N→**IRFZ44N** + **driver push-pull BC546/BC556** (12V); resistência 10Ω→**4Ω (2×2Ω/25W)**; adicionado **INA219**; filtro Sallen-Key não consta no esquemático. Flags de recálculo (ponte/ganho/potência) marcadas para validação na bancada. |
 | 2026-06-24 | 2.1 | Gustavo + Claude | **AD623 queimou** → substituído por **AD620AN** (drop-in, mas G = 1 + 49,4k/RG e single-supply). 1º teste com RG=750Ω deu G≈67: saturou (~1V) e esquentou. Ajuste de ganho via **trimpot multivolta 10kΩ** no RG + desacoplamento 100nF obrigatório. Funcionamento confirmado, falta calibrar ganho. |
-| 2026-06-24 | 2.2 | Gustavo + Claude | Correção: ponte usa **resistores fixos** (2×4,7kΩ + 100Ω) + PT100, **sem trimpot de balanceamento** (offset tratado no firmware). Trimpot do RG definido: **5kΩ 3296W-502** (possuímos). W102/1kΩ descartado (G mín ≈ 50). **DECISÃO EM ABERTO p/ próxima conversa:** seguir com trimpot no RG ou calcular ganho e usar resistor fixo. |
+| 2026-06-24 | 2.2 | Gustavo + Claude | Correção: ponte usa **resistores fixos** (2×4,7kΩ + 100Ω) + PT100, **sem trimpot de balanceamento** (offset tratado no firmware). Trimpot do RG cogitado: **5kΩ 3296W-502**. W102/1kΩ descartado (G mín ≈ 50). **DECISÃO EM ABERTO p/ próxima conversa:** seguir com trimpot no RG ou calcular ganho e usar resistor fixo. |
+| 2026-07-01 | 2.3 | Gustavo + Claude | **RG DECIDIDO: resistor FIXO 1%, sem trimpot.** Valor exato a informar (alvo G≈11–26). §4.3 e README atualizados. Adicionadas fotos do protótipo físico fechado (caixa policarbonato, 2 ventoinhas + Peltier + resistores de potência). README reescrito com diagramas Mermaid + esquemático real. |
 
 ---
 
