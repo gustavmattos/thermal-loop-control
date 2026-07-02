@@ -133,33 +133,33 @@
   <label class="hint">baud</label>
   <select id="baud"><option>115200</option><option>9600</option><option>57600</option><option>230400</option></select>
   <button id="connectBtn" class="primary">Conectar</button>
-  <button id="demoBtn" title="telemetria mockada (sem ESP)">▶ Demo</button>
+  <button id="demoBtn" title="telemetria mockada (sem ESP)">Demo</button>
 </header>
 
 <div id="cards"></div>
 
 <main>
-  <div id="plots"><div class="empty" id="emptyMsg">⎯ aguardando telemetria ⎯<br>conecta na serial. séries surgem sozinhas no formato <code>&gt;nome:valor</code>.</div></div>
+  <div id="plots"><div class="empty" id="emptyMsg">aguardando telemetria<br>conecta na serial. séries surgem sozinhas no formato <code>&gt;nome:valor</code>.</div></div>
 
   <aside>
     <div>
-      <p class="sect-title">⏱ Janela de tempo</p>
+      <p class="sect-title">Janela de tempo</p>
       <div class="row"><input type="number" id="window" value="60" min="5" max="3600" step="5"> <span class="hint">segundos</span></div>
-      <div class="row"><button id="pauseBtn">⏸ Pausar</button><button id="clearBtn">🗑 Limpar</button></div>
+      <div class="row"><button id="pauseBtn">Pausar</button><button id="clearBtn">Limpar</button></div>
     </div>
     <div>
-      <p class="sect-title">📈 Séries</p>
+      <p class="sect-title">Séries</p>
       <div id="seriesList"><div class="hint">nenhuma série ainda</div></div>
     </div>
     <div>
-      <p class="sect-title">⚑ Eventos</p>
-      <div class="row"><input type="text" id="evNote" placeholder="nota (opcional)" style="flex:1;min-width:120px"><button id="markBtn" title="tecla M">⚑ Marcar</button></div>
+      <p class="sect-title">Eventos</p>
+      <div class="row"><input type="text" id="evNote" placeholder="nota (opcional)" style="flex:1;min-width:120px"><button id="markBtn" title="tecla M">Marcar</button></div>
       <label class="toggle"><input type="checkbox" id="evToggle" checked> mostrar marcadores</label>
       <div class="hint">degraus de <code>duty</code>/<code>SP</code> marcam sozinhos · hover na tag = detalhe · <b>M</b> crava manual</div>
     </div>
     <div>
-      <p class="sect-title">💾 Dados</p>
-      <div class="row"><button id="exportBtn">⬇ Exportar CSV</button></div>
+      <p class="sect-title">Dados</p>
+      <div class="row"><button id="exportBtn">Exportar CSV</button></div>
       <label class="toggle"><input type="checkbox" id="consoleToggle"> console serial cru</label>
     </div>
   </aside>
@@ -490,7 +490,7 @@ function appendLog(t,c){const d=document.createElement('div');if(c)d.className=c
 
 // ---------- eventos ----------
 $('connectBtn').onclick=()=>port?disconnect():connect();
-$('pauseBtn').onclick=()=>{paused=!paused;$('pauseBtn').textContent=paused?'▶ Continuar':'⏸ Pausar';};
+$('pauseBtn').onclick=()=>{paused=!paused;$('pauseBtn').textContent=paused?'Continuar':'Pausar';};
 $('clearBtn').onclick=()=>{for(const s of series.values())s.data=[];events.length=0;};
 $('markBtn').onclick=markNow;
 $('evToggle').onchange=e=>showEvents=e.target.checked;
@@ -554,13 +554,13 @@ function toggleDemo(){
   if(demo.active){
     if(port)disconnect();
     setStatus(true);$('statusTxt').textContent='demo';
-    $('demoBtn').textContent='⏹ Demo';$('demoBtn').classList.add('primary');
+    $('demoBtn').textContent='Demo';$('demoBtn').classList.add('primary');
     demo.sp=parseFloat($('spInput').value)||35;
     demo.timer=setInterval(demoTick,200);
     logSys('modo demo — telemetria mockada (bang-bang). comandos funcionam.');
   }else{
     clearInterval(demo.timer);demo.timer=null;setStatus(false);
-    $('demoBtn').textContent='▶ Demo';$('demoBtn').classList.remove('primary');
+    $('demoBtn').textContent='Demo';$('demoBtn').classList.remove('primary');
     logSys('demo parado.');
   }
 }

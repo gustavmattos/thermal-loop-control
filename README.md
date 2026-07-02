@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🔥 Controle de Malha Térmica
+# Controle de Malha Térmica
 
 **Planta didática de controle de temperatura em câmara isolada**
 Trabalho de Instrumentação — UFSC · baseado na bancada **TEG-UFSC**
@@ -17,22 +17,22 @@ Gustavo Mafra Terra Mattos · Marina Lobo Grisotti
 
 ---
 
-## 📌 Visão Geral
+## Visão Geral
 
 Câmara isolada onde uma **resistência aquece** o ar e um **Peltier + ventoinha resfriam** (distúrbio). Um **ESP32** fecha a malha lendo a temperatura e modulando a potência via PWM. Foco da disciplina: o **estágio analógico de condicionamento de sinal** + a **lógica de controle digital**.
 
 | Sinal | Papel | Cadeia física |
 |---|---|---|
-| 🌡️ **PV** | Temperatura interna | PT100 → Ponte Wheatstone → **AD620** → (filtro PB) → ADC ESP32 · **DHT22** valida a malha |
-| ⚡ **MV** | Potência de aquecimento | PWM → opto **PC817** → driver push-pull → MOSFET **IRFZ44N** → resistência **4 Ω** |
-| 📊 **Monitor** | Tensão / Corrente / Potência | **INA219** (I²C) no barramento da carga |
-| ❄️ **DV** | Distúrbio de resfriamento | Peltier **TEC1-12706** + ventoinha (relé on/off) |
+| **PV** | Temperatura interna | PT100 → Ponte Wheatstone → **AD620** → (filtro PB) → ADC ESP32 · **DHT22** valida a malha |
+| **MV** | Potência de aquecimento | PWM → opto **PC817** → driver push-pull → MOSFET **IRFZ44N** → resistência **4 Ω** |
+| **Monitor** | Tensão / Corrente / Potência | **INA219** (I²C) no barramento da carga |
+| **DV** | Distúrbio de resfriamento | Peltier **TEC1-12706** + ventoinha (relé on/off) |
 
 **Faixa:** 20 – 60 °C · **Potência:** 12 V DC · **Analógico:** 5 V DC · **Lógica:** 3,3 V
 
 ---
 
-## 📷 Protótipo Físico
+## Protótipo Físico
 
 Caixa fechada em **placas de policarbonato**, com as **2 ventoinhas**, o **Peltier** (dissipador AMD no lado quente) e os **resistores de potência** já montados. A protoboard fica na tampa: ESP32 + INA219 + AD620 + driver push-pull.
 
@@ -47,13 +47,13 @@ Caixa fechada em **placas de policarbonato**, com as **2 ventoinhas**, o **Pelti
 
 ---
 
-## 🔁 Fluxo do Sistema
+## Fluxo do Sistema
 
 Do sensor ao atuador, com a malha fechada pelo firmware:
 
 ```mermaid
 flowchart LR
-    subgraph SENS["🌡️ Sensoriamento (PV)"]
+    subgraph SENS["Sensoriamento (PV)"]
         PT[PT100] --> BR[Ponte<br/>Wheatstone]
         BR --> IA[AD620<br/>InAmp]
         IA --> FI[Filtro PB<br/>fc≈1Hz]
@@ -61,17 +61,17 @@ flowchart LR
         DHT[DHT22]
     end
 
-    subgraph CTRL["🧠 Controle (ESP32)"]
+    subgraph CTRL["Controle (ESP32)"]
         LOOP{{"bang-bang<br/>+ histerese"}}
     end
 
-    subgraph POW["⚡ Potência (MV)"]
+    subgraph POW["Potência (MV)"]
         OPTO[Opto<br/>PC817] --> DRV[Driver<br/>push-pull<br/>BC546/BC556]
         DRV --> MOS[MOSFET<br/>IRFZ44N]
         MOS --> RES[Resistência<br/>4Ω / 36W]
     end
 
-    subgraph PLANT["🔥 Câmara Térmica"]
+    subgraph PLANT["Câmara Térmica"]
         AR[Ar interno]
         FAN[Ventoinha<br/>+ Peltier]
     end
@@ -98,7 +98,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    SP([Setpoint<br/>35°C]) --> E((➖))
+    SP([Setpoint<br/>35°C]) --> E((-))
     E -->|erro| C[Controlador<br/>bang-bang + histerese]
     C -->|PWM / duty| A[Atuador<br/>opto→driver→MOSFET→R]
     A --> P[Planta<br/>câmara isolada]
@@ -114,7 +114,7 @@ flowchart LR
 
 ---
 
-## 🛠️ Esquemático Real (protótipo, 18/jun/2026)
+## Esquemático Real (protótipo, 18/jun/2026)
 
 <div align="center">
 
@@ -129,7 +129,7 @@ Circuito efetivamente montado na bancada. Detalhes que divergem do desenho:
 - **Filtro Sallen-Key** projetado **não** consta no desenho — filtragem hoje é por média de 64 amostras em software.
 
 <details>
-<summary>📐 Circuito de condicionamento (ASCII)</summary>
+<summary>Circuito de condicionamento (ASCII)</summary>
 
 ```
         +5V (regulado)
@@ -152,7 +152,7 @@ Circuito efetivamente montado na bancada. Detalhes que divergem do desenho:
 </details>
 
 <details>
-<summary>⚡ Circuito de potência (ASCII)</summary>
+<summary>Circuito de potência (ASCII)</summary>
 
 ```
    ESP32 GPIO25 (PWM 1kHz)
@@ -173,7 +173,7 @@ Circuito efetivamente montado na bancada. Detalhes que divergem do desenho:
 
 ---
 
-## 💻 Firmware
+## Firmware
 
 Estado atual (`firmware/src/main.cpp`):
 
@@ -227,25 +227,25 @@ Saída em formato **Teleplot** (`>nome:valor`) — consumida pela extensão do V
 
 ---
 
-## 📈 Serial Plotter (web)
+## Serial Plotter (web)
 
 Dashboard de telemetria próprio em `serial-plotter/index.html` — **HTML único, sem servidor, roda offline**.
 
-- 🔌 **Web Serial API** (Chrome/Edge): conecta direto na ESP32, lê e envia comandos.
-- 🎨 Gráficos canvas em tempo real: linha neon + área, retina, **crosshair + tooltip**.
-- 🪟 Painéis **redimensionáveis**, autoscale ou min/max por série, janela de tempo ajustável.
-- 👁️ **Olho** (estilo Fusion 360) pra ocultar/mostrar cada gráfico.
-- 🚩 **Marcadores de evento:** degraus de `duty`/`SP`/`fan` marcam sozinhos; tecla **M** crava marca manual.
-- ⚡ Botões rápidos de setpoint, controle ON/OFF e ventoinha ON/OFF.
-- 💾 Cards de telemetria, pausar/limpar e **export CSV**.
+- **Web Serial API** (Chrome/Edge): conecta direto na ESP32, lê e envia comandos.
+- Gráficos canvas em tempo real: linha neon + área, retina, **crosshair + tooltip**.
+- Painéis **redimensionáveis**, autoscale ou min/max por série, janela de tempo ajustável.
+- **Olho** (estilo Fusion 360) pra ocultar/mostrar cada gráfico.
+- **Marcadores de evento:** degraus de `duty`/`SP`/`fan` marcam sozinhos; tecla **M** crava marca manual.
+- Botões rápidos de setpoint, controle ON/OFF e ventoinha ON/OFF.
+- Cards de telemetria, pausar/limpar e **export CSV**.
 
 > Uso: abrir o arquivo no Chrome/Edge → **Conectar** → escolher a porta COM. Fechar Teleplot/monitor antes (1 app por porta).
 
-**Roadmap:** ✅ marcadores de evento · ⬜ overlay multi-série · ⬜ grid arrastável · ⬜ tema claro · ⬜ gravação + replay.
+**Roadmap:** [x] marcadores de evento · [ ] overlay multi-série · [ ] grid arrastável · [ ] tema claro · [ ] gravação + replay.
 
 ---
 
-## 📂 Estrutura
+## Estrutura
 
 ```
 firmware/       → ESP32 (PlatformIO, C++)
@@ -258,7 +258,7 @@ data/           → Logs Serial (CSV)
 
 ---
 
-## 🚀 Setup
+## Setup
 
 **Firmware**
 ```bash
@@ -274,25 +274,25 @@ pio run -e relaytest -t upload   # teste isolado do relé (DV)
 
 ---
 
-## ✅ Progresso
+## Progresso
 
 | Bloco | Status |
 |---|:---:|
-| Estágio de potência isolado (IRFZ44N + push-pull) | ✅ |
-| Leitura ADC ESP32 | ✅ |
-| Amplificação AD620 | ✅ |
-| Sensor de corrente INA219 | ✅ |
-| DHT22 (temperatura de validação) | ✅ |
-| Malha aberta — degrau de duty por serial | ✅ |
-| Malha fechada — bang-bang com histerese (DHT22) | ✅ |
-| Serial Plotter web (Web Serial + marcadores) | ✅ |
-| Ponte Wheatstone + calibração PT100 | ⬜ |
-| Filtro passa-baixas (HW ou só software) | ⬜ |
-| Distúrbio (DV) — relé no GPIO26 *(firmware pronto)* | ⬜ |
-| PID firmware | ⬜ |
-| Caixa estrutural (policarbonato, fans + Peltier + resistores) | ✅ |
-| Caracterização da planta (degrau) + sintonia | ⬜ |
-| Documentar resultados | ⬜ |
+| Estágio de potência isolado (IRFZ44N + push-pull) | [x] |
+| Leitura ADC ESP32 | [x] |
+| Amplificação AD620 | [x] |
+| Sensor de corrente INA219 | [x] |
+| DHT22 (temperatura de validação) | [x] |
+| Malha aberta — degrau de duty por serial | [x] |
+| Malha fechada — bang-bang com histerese (DHT22) | [x] |
+| Serial Plotter web (Web Serial + marcadores) | [x] |
+| Ponte Wheatstone + calibração PT100 | [ ] |
+| Filtro passa-baixas (HW ou só software) | [ ] |
+| Distúrbio (DV) — relé no GPIO26 *(firmware pronto)* | [ ] |
+| PID firmware | [ ] |
+| Caixa estrutural (policarbonato, fans + Peltier + resistores) | [x] |
+| Caracterização da planta (degrau) + sintonia | [ ] |
+| Documentar resultados | [ ] |
 
 ---
 

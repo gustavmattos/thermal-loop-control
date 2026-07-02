@@ -424,7 +424,7 @@ float adcToTemperature(int adc) {
 ### 7.1 Entrega 1 — 29/maio
 
 **Requisitos da professora:**
-1. Listagem detalhada de componentes com modelos específicos ✅ (pronta)
+1. Listagem detalhada de componentes com modelos específicos [x] (pronta)
 2. Projeto elétrico dos circuitos de condicionamento e potência ⚠️ (falta esquemático formal)
 3. Esboço da estrutura mecânica ⚠️ (falta desenho/CAD)
 
