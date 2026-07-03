@@ -20,7 +20,7 @@
 #define DHT_TYPE  DHT22
 #define DHT_PERIOD_MS 2000   // DHT22 amostra ~0,5Hz; ler só a cada 2s
 
-// --- Controle (malha fechada, bang-bang com histerese) ---
+// --- Controle (malha fechada, ONOFF com histerese) ---
 // Validação inicial: liga/desliga em torno do setpoint. Robusto, sem sintonia.
 // PID (pid.h) fica p/ depois, após caracterizar a planta (degrau).
 // SP=25°C: a planta topa em ~28°C a 100% de duty (K≈0,042°C/%, caixa vaza calor),
@@ -73,7 +73,7 @@ bool  ctrl_on   = true;          // ⚠ começa LIGADO (pedido do user) — boot
 bool  fan_on    = false;         // ventoinha (DV); "fan on/off" comuta
 
 // --- Controlador selecionável ---
-// mode: 2 = MANUAL (malha aberta, duty fixo por comando) · 0 = bang-bang ·
+// mode: 2 = MANUAL (malha aberta, duty fixo por comando) · 0 = ONOFF ·
 //       1 = PI. Troca: "mode man" / "mode bb" / "mode pi".
 // MANUAL: aplica manual_duty direto, IGNORA o sensor (bom p/ testar aquecedor).
 // PI: u = Kp·e + Ki·∫e dt, saturado [0, MAX_DUTY_PCT], anti-windup por clamp.
@@ -157,7 +157,7 @@ void loop() {
                     Serial.println("# modo = PI");
                 } else if (lc == "mode bb") {
                     ctrl_mode = 0;
-                    Serial.println("# modo = bang-bang");
+                    Serial.println("# modo = ONOFF");
                 } else if (lc.startsWith("kp ")) {
                     Kp = lc.substring(3).toFloat();
                     Serial.printf("# Kp = %.3f %%/C\n", Kp);
@@ -237,7 +237,7 @@ void loop() {
     else          pt100_V += PT_ALPHA * (pt_med_V - pt100_V);
     float t_pt100  = pt100ToC(pt100_V);             // PT100 em °C — VARIÁVEL DE CONTROLE
 
-    // --- controle no PT100 (variável de processo): bang-bang OU PI ---
+    // --- controle no PT100 (variável de processo): ONOFF OU PI ---
     // Guarda de segurança: só aquece com leitura confiável. V baixa = sensor
     // solto; V no teto = ADC clipado. Nos dois casos t_pt100 é lixo → duty 0.
     bool pt_ok = pt100_V > PT_V_MIN && pt100_V < PT_V_MAX;
@@ -269,7 +269,7 @@ void loop() {
         float u = constrain(Kp * err + pi_integ, 0.0f, (float)MAX_DUTY_PCT);
         setDutyPct(u);
     } else {
-        // --- bang-bang com histerese (default testado) ---
+        // --- ONOFF com histerese (default testado) ---
         if (t_pt100 < setpoint - hyst) {
             setDutyPct(heat_duty);                  // frio → aquece
         } else if (t_pt100 > setpoint + hyst) {

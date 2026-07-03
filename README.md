@@ -62,7 +62,7 @@ flowchart LR
     end
 
     subgraph CTRL["Controle (ESP32)"]
-        LOOP{{"MANUAL / bang-bang<br/>/ PI — selecionável"}}
+        LOOP{{"MANUAL / ONOFF<br/>/ PI — selecionável"}}
     end
 
     subgraph POW["Potência (MV)"]
@@ -99,7 +99,7 @@ flowchart LR
 ```mermaid
 flowchart LR
     SP([Setpoint<br/>25°C]) --> E(("Σ"))
-    E -->|erro| C[Controlador<br/>bang-bang OU PI]
+    E -->|erro| C[Controlador<br/>ONOFF OU PI]
     C -->|PWM / duty| A[Atuador<br/>opto→driver→MOSFET→R]
     A --> P[Planta<br/>câmara isolada]
     P --> M[Sensor<br/>PT100 → AD620 · DHT22 ref]
@@ -110,7 +110,7 @@ flowchart LR
     class SP,E,C,A,P,M,D n
 ```
 
-> A malha fecha sobre o **PT100** (variável de processo `Tpt100`), convertido V→°C por reta calibrada no firmware (`pt100ToC`, ajuste GeoGebra 02/jul: `T = 172·V − 447,85`). O **DHT22** vira só referência de validação. Controlador **selecionável** por serial/plotter: **MANUAL** (malha aberta, duty fixo), **bang-bang** (ON-OFF com histerese) ou **PI** (`u = Kp·e + Ki·∫e`, anti-windup por integração condicional). PI **sintonizado por Ziegler-Nichols** (`Kp = 60,1`, `Ki = 0,290`) a partir de um degrau de malha aberta — cálculo detalhado na [seção abaixo](#cálculo-do-controlador-pi) e em [`docs/sintonia-pi.md`](docs/sintonia-pi.md).
+> A malha fecha sobre o **PT100** (variável de processo `Tpt100`), convertido V→°C por reta calibrada no firmware (`pt100ToC`, ajuste GeoGebra 02/jul: `T = 172·V − 447,85`). O **DHT22** vira só referência de validação. Controlador **selecionável** por serial/plotter: **MANUAL** (malha aberta, duty fixo), **ONOFF** (ON-OFF com histerese) ou **PI** (`u = Kp·e + Ki·∫e`, anti-windup por integração condicional). PI **sintonizado por Ziegler-Nichols** (`Kp = 60,1`, `Ki = 0,290`) a partir de um degrau de malha aberta — cálculo detalhado na [seção abaixo](#cálculo-do-controlador-pi) e em [`docs/sintonia-pi.md`](docs/sintonia-pi.md).
 
 ---
 
@@ -204,7 +204,7 @@ Estado atual (`firmware/src/main.cpp`):
 
 - **Aquisição:** INA219 (V/I/P da carga, média + EMA anti-aliasing do PWM) · **PT100 via AD620 = variável de controle** (`Tpt100`, com **blanking** — amostra sempre com aquecedor OFF — + mediana de 128 + EMA) · DHT22 (referência).
 - **Atuação:** PWM 1 kHz / 8 bits no GPIO25, saturado em `MAX_DUTY_PCT = 100 %`.
-- **Controle selecionável:** **MANUAL** (malha aberta, duty fixo) · **bang-bang** com histerese (aquece a `HEAT_DUTY_PCT = 50 %`) · **PI** (`u = Kp·e + Ki·∫e`, saturado 0–100 %, anti-windup por integração condicional). Boot em **MANUAL ativo**, `setpoint = 25 °C`. Ganhos **sintonizados por Ziegler-Nichols** (`Kp = 60,1`, `Ki = 0,290`) e ajustáveis ao vivo (`kp`/`ki`) — ver [Cálculo do Controlador PI](#cálculo-do-controlador-pi).
+- **Controle selecionável:** **MANUAL** (malha aberta, duty fixo) · **ONOFF** com histerese (aquece a `HEAT_DUTY_PCT = 50 %`) · **PI** (`u = Kp·e + Ki·∫e`, saturado 0–100 %, anti-windup por integração condicional). Boot em **MANUAL ativo**, `setpoint = 25 °C`. Ganhos **sintonizados por Ziegler-Nichols** (`Kp = 60,1`, `Ki = 0,290`) e ajustáveis ao vivo (`kp`/`ki`) — ver [Cálculo do Controlador PI](#cálculo-do-controlador-pi).
 - **Distúrbio (DV):** ventoinha + Peltier por **relé no GPIO26** — só perturbação, sem controle.
 
 ### Pipeline de telemetria
@@ -228,11 +228,11 @@ Saída em formato **Teleplot** (`>nome:valor`) — consumida pela extensão do V
 | Comando | Ação |
 |---|---|
 | `35` | setpoint = 35 °C |
-| `mode man` / `mode bb` / `mode pi` | modo: MANUAL (malha aberta) / bang-bang / PI |
+| `mode man` / `mode bb` / `mode pi` | modo: MANUAL (malha aberta) / ONOFF / PI |
 | `duty 50` | vira MANUAL e aplica 50 % de duty |
 | `kp 8` / `ki 0.15` | ganhos do PI (%/°C e %/(°C·s)) |
-| `h0.2` | histerese = 0,2 °C (bang-bang) |
-| `d50` | duty de aquecimento do bang-bang = 50 % |
+| `h0.2` | histerese = 0,2 °C (ONOFF) |
+| `d50` | duty de aquecimento do ONOFF = 50 % |
 | `off` / `on` | desliga / liga o controle |
 | `fan on` / `fan off` / `fan` | liga / desliga / comuta a ventoinha (DV) |
 
@@ -378,7 +378,7 @@ pio run -e relaytest -t upload    # teste isolado do relé (DV)
 | Sensor de corrente INA219 | [x] |
 | DHT22 (temperatura de validação) | [x] |
 | Malha aberta (MANUAL) — duty fixo por serial/plotter | [x] |
-| Malha fechada — bang-bang com histerese (**PT100**) | [x] |
+| Malha fechada — ONOFF com histerese (**PT100**) | [x] |
 | Malha fechada — **PI** (sintonizado por Ziegler-Nichols) | [x] |
 | Serial Plotter web (Web Serial + painel de controle) | [x] |
 | Calibração PT100 V→°C (reta GeoGebra — refinar faixa) | [~] |
