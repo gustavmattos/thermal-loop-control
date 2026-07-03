@@ -3,7 +3,7 @@
 # Controle de Malha Térmica
 
 **Planta didática de controle de temperatura em câmara isolada**
-Trabalho de Instrumentação — UFSC · baseado na bancada **TEG-UFSC**
+Trabalho de Instrumentação — UFSC
 
 Gustavo Mafra Terra Mattos · Marina Lobo Grisotti
 
