@@ -47,6 +47,25 @@ Caixa fechada em **placas de policarbonato**, com as **2 ventoinhas**, o **Pelti
 
 ---
 
+## Fabricação (Corte a Laser)
+
+A câmara é montada a partir de **chapas planas cortadas a laser** (policarbonato) e um **modelo 3D** de referência. Arquivos-fonte em [`Modelagem 3d/`](Modelagem%203d):
+
+| Arquivo | Formato | Uso |
+|---|---|---|
+| [`Caixa termica.step`](Modelagem%203d/Caixa%20termica.step) | STEP | Modelo 3D completo (montagem — abrir em CAD) |
+| [`Tampa Superior.dxf`](Modelagem%203d/corte-laser-dxf/Tampa%20Superior.dxf) | DXF | Face superior |
+| [`Tampa Inferior.dxf`](Modelagem%203d/corte-laser-dxf/Tampa%20Inferior.dxf) | DXF | Face inferior |
+| [`Tampa Frontal.dxf`](Modelagem%203d/corte-laser-dxf/Tampa%20Frontal.dxf) | DXF | Face frontal |
+| [`Tampa Traseira.dxf`](Modelagem%203d/corte-laser-dxf/Tampa%20Traseira.dxf) | DXF | Face traseira |
+| [`Tampa Esquerda e Direita.dxf`](Modelagem%203d/corte-laser-dxf/Tampa%20Esquerda%20e%20Direita.dxf) | DXF | Faces laterais |
+| [`Chapa Interna Suporte Horizontal.dxf`](Modelagem%203d/corte-laser-dxf/Chapa%20Interna%20Suporte%20Horizontal.dxf) | DXF | Suporte interno horizontal |
+| [`Chapa Interna Suporte Vertical.dxf`](Modelagem%203d/corte-laser-dxf/Chapa%20Interna%20Suporte%20Vertical.dxf) | DXF | Suporte interno vertical |
+
+> **STEP** = geometria 3D paramétrica (referência de montagem). **DXF** = vetores 2D prontos pra máquina de corte a laser. As 7 chapas fecham a caixa + os suportes internos.
+
+---
+
 ## Fluxo do Sistema
 
 Do sensor ao atuador, com a malha fechada pelo firmware:
@@ -345,6 +364,7 @@ firmware/       → ESP32 (PlatformIO, C++)
 serial-plotter/ → Dashboard web (Web Serial + canvas)
 simulation/     → LTspice (.asc)
 hardware/       → BOM
+Modelagem 3d/   → Modelo 3D (STEP) + DXF de corte a laser
 docs/           → Relatório + imagens (esquemático)
 data/           → Logs Serial (CSV)
 ```
