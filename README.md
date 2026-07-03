@@ -23,7 +23,7 @@ Câmara isolada onde uma **resistência aquece** o ar e um **Peltier + ventoinha
 
 | Sinal | Papel | Cadeia física |
 |---|---|---|
-| **PV** | Temperatura interna | PT100 → Ponte Wheatstone → **AD620** → (filtro PB) → ADC ESP32 · **DHT22** valida a malha |
+| **PV** | Temperatura interna | PT100 → Ponte Wheatstone → **AD620** → (filtro PB) → ADC ESP32 · **fecha a malha** (calibração V→°C no firmware) · **DHT22** de referência |
 | **MV** | Potência de aquecimento | PWM → opto **PC817** → driver push-pull → MOSFET **IRFZ44N** → resistência **4 Ω** |
 | **Monitor** | Tensão / Corrente / Potência | **INA219** (I²C) no barramento da carga |
 | **DV** | Distúrbio de resfriamento | Peltier **TEC1-12706** + ventoinha (relé on/off) |
@@ -62,7 +62,7 @@ flowchart LR
     end
 
     subgraph CTRL["Controle (ESP32)"]
-        LOOP{{"bang-bang<br/>+ histerese"}}
+        LOOP{{"MANUAL / bang-bang<br/>/ PI — selecionável"}}
     end
 
     subgraph POW["Potência (MV)"]
@@ -76,8 +76,8 @@ flowchart LR
         FAN[Ventoinha<br/>+ Peltier]
     end
 
-    ADC -. log .-> LOOP
-    DHT -->|PV real| LOOP
+    ADC -->|PV| LOOP
+    DHT -. referência .-> LOOP
     LOOP -->|PWM 1kHz| OPTO
     RES --> AR
     AR -->|calor| PT
@@ -98,11 +98,11 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    SP([Setpoint<br/>35°C]) --> E((-))
-    E -->|erro| C[Controlador<br/>bang-bang + histerese]
+    SP([Setpoint<br/>25°C]) --> E((-))
+    E -->|erro| C[Controlador<br/>bang-bang OU PI]
     C -->|PWM / duty| A[Atuador<br/>opto→driver→MOSFET→R]
     A --> P[Planta<br/>câmara isolada]
-    P --> M[Sensor<br/>DHT22 / PT100]
+    P --> M[Sensor<br/>PT100 → AD620 · DHT22 ref]
     M -->|PV| E
     D([Distúrbio<br/>Peltier+fan]) -.-> P
 
@@ -110,7 +110,7 @@ flowchart LR
     class SP,E,C,A,P,M,D n
 ```
 
-> Hoje a malha fecha sobre o **DHT22** (validação rápida da planta). O caminho PT100→AD620→ADC é lido e logado em paralelo; entra na malha após calibração. PID (`pid.h`) já está pronto para substituir o bang-bang depois da caracterização por degrau.
+> A malha fecha sobre o **PT100** (variável de processo `Tpt100`), convertido V→°C por reta calibrada no firmware (`pt100ToC`, ajuste GeoGebra 02/jul: `T = 172·V − 447,85`). O **DHT22** vira só referência de validação. Controlador **selecionável** por serial/plotter: **MANUAL** (malha aberta, duty fixo), **bang-bang** (ON-OFF com histerese) ou **PI** (`u = Kp·e + Ki·∫e`, anti-windup por integração condicional). PI **sintonizado por Ziegler-Nichols** (`Kp = 60,1`, `Ki = 0,290`) a partir de um degrau de malha aberta — cálculo detalhado na [seção abaixo](#cálculo-do-controlador-pi) e em [`docs/sintonia-pi.md`](docs/sintonia-pi.md).
 
 ---
 
@@ -173,13 +173,38 @@ Circuito efetivamente montado na bancada. Detalhes que divergem do desenho:
 
 ---
 
+## Resolução do ADC e Sensibilidade do Sensor
+
+Ponto crítico do condicionamento analógico: **quantos °C cabem em 1 bit do conversor.**
+
+O ADC do **ESP32** (SAR) tem **12 bits** → **4096 níveis** (0–4095 counts). Com a atenuação `ADC_11db` a fundo de escala é ≈ **3,3 V**, logo:
+
+$$\text{LSB} = \frac{3{,}3\ \text{V}}{2^{12}} = \frac{3300\ \text{mV}}{4096} \approx \mathbf{0{,}806\ mV/count}$$
+
+A sensibilidade **medida** da cadeia PT100 → ponte → AD620 (G≈23,5) hoje é ≈ **3,0 mV/°C**. Combinando:
+
+| Grandeza | Valor | Cálculo |
+|---|---|---|
+| Bits do ADC | **12** | SAR nativo do ESP32 |
+| Níveis | **4096** | 2¹² |
+| Fundo de escala | **≈ 3,3 V** | atenuação `ADC_11db` |
+| **LSB (quantum)** | **≈ 0,806 mV** | 3300 mV / 4096 |
+| Sensibilidade da cadeia | **≈ 3,0 mV/°C** | ponte + AD620 (G≈23,5) |
+| **Resolução efetiva** | **≈ 0,27 °C/count** | 0,806 / 3,0 → só **~3,7 counts/°C** |
+
+> ⚠️ **Consequência:** cada grau ocupa só ~3,7 counts. O ruído do ADC (±alguns counts) vira **±0,3–1 °C de flutuação** na leitura — é o que se observa "pulando". Pior ainda, o sinal do PT100 fica num **pedestal de ~2,76 V** (offset da ponte), desperdiçando ~97 % da faixa do ADC. Média de N amostras reduz ruído por √N, mas o **teto de resolução é do hardware**, não do software.
+>
+> **Fix real (roadmap):** anular o pedestal (balancear a ponte / usar o pino `REF` do AD620) → só então **aumentar o ganho** para a faixa de trabalho (20–60 °C) ocupar boa parte de 0–3,3 V. Alvo ~100 mV/°C → ~124 counts/°C → resolução ~0,008 °C. Ordem importa: subir ganho **antes** de anular o offset satura o ADC.
+
+---
+
 ## Firmware
 
 Estado atual (`firmware/src/main.cpp`):
 
-- **Aquisição:** INA219 (V/I/P da carga, média + EMA anti-aliasing do PWM) · DHT22 (PV real) · PT100 via AD620 (logado).
-- **Atuação:** PWM 1 kHz / 8 bits no GPIO25, limitado a `MAX_DUTY_PCT` (segurança — resistência 4 Ω puxa ~3 A em 100 %).
-- **Controle:** bang-bang com histerese sobre o DHT22 (`pid.h` pronto p/ próximo passo).
+- **Aquisição:** INA219 (V/I/P da carga, média + EMA anti-aliasing do PWM) · **PT100 via AD620 = variável de controle** (`Tpt100`, com **blanking** — amostra sempre com aquecedor OFF — + mediana de 128 + EMA) · DHT22 (referência).
+- **Atuação:** PWM 1 kHz / 8 bits no GPIO25, saturado em `MAX_DUTY_PCT = 100 %`.
+- **Controle selecionável:** **MANUAL** (malha aberta, duty fixo) · **bang-bang** com histerese (aquece a `HEAT_DUTY_PCT = 50 %`) · **PI** (`u = Kp·e + Ki·∫e`, saturado 0–100 %, anti-windup por integração condicional). Boot em **MANUAL ativo**, `setpoint = 25 °C`. Ganhos **sintonizados por Ziegler-Nichols** (`Kp = 60,1`, `Ki = 0,290`) e ajustáveis ao vivo (`kp`/`ki`) — ver [Cálculo do Controlador PI](#cálculo-do-controlador-pi).
 - **Distúrbio (DV):** ventoinha + Peltier por **relé no GPIO26** — só perturbação, sem controle.
 
 ### Pipeline de telemetria
@@ -203,8 +228,11 @@ Saída em formato **Teleplot** (`>nome:valor`) — consumida pela extensão do V
 | Comando | Ação |
 |---|---|
 | `35` | setpoint = 35 °C |
-| `h0.2` | histerese = 0,2 °C |
-| `d30` | duty de aquecimento = 30 % |
+| `mode man` / `mode bb` / `mode pi` | modo: MANUAL (malha aberta) / bang-bang / PI |
+| `duty 50` | vira MANUAL e aplica 50 % de duty |
+| `kp 8` / `ki 0.15` | ganhos do PI (%/°C e %/(°C·s)) |
+| `h0.2` | histerese = 0,2 °C (bang-bang) |
+| `d50` | duty de aquecimento do bang-bang = 50 % |
 | `off` / `on` | desliga / liga o controle |
 | `fan on` / `fan off` / `fan` | liga / desliga / comuta a ventoinha (DV) |
 
@@ -227,6 +255,69 @@ Saída em formato **Teleplot** (`>nome:valor`) — consumida pela extensão do V
 
 ---
 
+## Cálculo do Controlador PI
+
+Os ganhos do PI **não são chute** — saem de um **teste de degrau em malha aberta**, identificação de um modelo de **1ª ordem + atraso (FOPDT)** e aplicação das fórmulas de **Ziegler-Nichols (curva de reação)**. Memória de cálculo completa, dados e limitações em [`docs/sintonia-pi.md`](docs/sintonia-pi.md).
+
+### 1. Teste de degrau (malha aberta)
+
+Em MANUAL (sensor não realimenta), aplica-se um degrau de duty e registra-se a temperatura do PT100 pelo serial-plotter (`Exportar CSV`).
+
+| Item | Valor |
+|---|---|
+| Degrau de duty | **Δu = 0 → 40 %** |
+| Corrente medida | 0 → **1013 mA** (confirma potência entregue) |
+| Temperatura inicial | **T₀ = 23,8 °C** · Ventoinha (DV): desligada |
+| Dado bruto | [`data/degrau-malha-aberta-2026-07-02.csv`](data/degrau-malha-aberta-2026-07-02.csv) |
+
+![Curva de reação — degrau 0→40 %](docs/images/sintonia-degrau.png)
+
+### 2. Modelo FOPDT
+
+$$G(s) = \frac{K\,e^{-\theta s}}{\tau s + 1}$$
+
+Parâmetros por **método dos dois pontos (Smith)** — τ = 1,5·(t₆₃,₂% − t₂₈,₃%), θ = t₆₃,₂% − τ — e **refino por mínimos quadrados** (`scipy.optimize.curve_fit`) sobre `T(t) = T₀ + K·Δu·(1 − e^{−(t−θ)/τ})`:
+
+| Parâmetro | Valor | Significado |
+|---|---|---|
+| **K** | **0,0419 °C/%** | ganho estático |
+| **τ** | **174,5 s** | constante de tempo |
+| **θ** | **62,3 s** | atraso de transporte |
+
+### 3. Ziegler-Nichols (curva de reação) → PI
+
+$$K_c = \frac{0{,}9\,\tau}{K\,\theta} = \frac{0{,}9 \times 174{,}5}{0{,}0419 \times 62{,}3} = 60{,}1\ \%/°C
+\qquad
+\tau_I = 3{,}33\,\theta = 207{,}5\ s$$
+
+O firmware implementa $u = K_p\,e + K_i\!\int e\,dt$, logo $K_p = K_c$ e $K_i = K_c/\tau_I$:
+
+| Ganho | Cálculo | Valor | Unidade |
+|---|---|---|---|
+| **Kp** | $K_c$ | **60,1** | %/°C |
+| **Ki** | $K_c/\tau_I = 60{,}1/207{,}5$ | **0,290** | %/(°C·s) |
+
+Aplicados em `firmware/src/main.cpp` (`Kp = 60.1f`, `Ki = 0.290f`). Setpoint de operação **25 °C** (faixa linear do PT100).
+
+### 4. Validação cruzada PT100 × DHT22
+
+O PT100 é a variável de controle, mas o AD620 **satura acima de ~30 °C**. Para provar que na faixa de operação (~25 °C) a identificação é confiável, compara-se com o DHT22 no mesmo degrau:
+
+| Sensor | subiu | K medido |
+|---|---|---|
+| PT100 | 23,8 → 25,1 °C (ΔT = 1,28) | 0,0320 °C/% |
+| DHT22 | 27,4 → 28,7 °C (ΔT = 1,30) | 0,0325 °C/% |
+
+![Validação PT100 × DHT22](docs/images/validacao-pt100-dht.png)
+
+Mesma inclinação/dinâmica (ΔT idêntico), diferindo só por **offset fixo ~3,6 °C** — que **se cancela** no erro ($e = SP - PV$), então $K_p$ (uma inclinação) independe do sensor.
+
+> **Anti-windup (integração condicional):** o integral só acumula quando a saída **não** está saturada empurrando no sentido do erro. Sem isso o integral carregava até o teto na subida lenta e passava do setpoint.
+>
+> **Limitação prática:** a resposta ao degrau foi capturada por ~1,4·τ (não atingiu o platô), então T∞ e K são extrapolados — o método é válido, a precisão numérica é limitada pelos dados. A caixa de policarbonato não veda bem (K baixo, τ de minutos), dificultando regulação em setpoints altos; daí SP = 25 °C.
+
+---
+
 ## Serial Plotter (web)
 
 Dashboard de telemetria próprio em `serial-plotter/index.html` — **HTML único, sem servidor, roda offline**.
@@ -235,13 +326,15 @@ Dashboard de telemetria próprio em `serial-plotter/index.html` — **HTML únic
 - Gráficos canvas em tempo real: linha neon + área, retina, **crosshair + tooltip**.
 - Painéis **redimensionáveis**, autoscale ou min/max por série, janela de tempo ajustável.
 - **Olho** (estilo Fusion 360) pra ocultar/mostrar cada gráfico.
-- **Marcadores de evento:** degraus de `duty`/`SP`/`fan` marcam sozinhos; tecla **M** crava marca manual.
-- Botões rápidos de setpoint, controle ON/OFF e ventoinha ON/OFF.
-- Cards de telemetria, pausar/limpar e **export CSV**.
+- **Marcadores de evento:** degraus de `duty`/`SP`/`fan` marcam sozinhos (suprimidos no PI, onde o duty é contínuo); tecla **M** crava marca manual.
+- **Painel de controle:** switch **malha aberta ⟷ fechada**; em malha fechada, rádio **ON-OFF / PI**; no PI, caixa para ajustar **Kp/Ki** ao vivo. As seleções mandam `mode man/bb/pi` + `kp`/`ki` pro firmware.
+- **Sync pós-boot:** o ESP32 reinicia ao abrir a serial (DTR) e sobe em MANUAL; o plotter espera o firmware **falar** (banner `# Boot` ou 1º `>SP`) e reempurra o modo da UI — evita descasar painel × firmware.
+- `SP` (setpoint) desenhado como **degrau (ZOH)** sobre os gráficos de temperatura; painel de **`u (duty)` fixado no topo**.
+- Botões rápidos de setpoint e ventoinha; cards de telemetria, pausar/limpar e **export CSV**.
 
-> Uso: abrir o arquivo no Chrome/Edge → **Conectar** → escolher a porta COM. Fechar Teleplot/monitor antes (1 app por porta).
+> Uso: abrir o arquivo no Chrome/Edge → **Conectar** → escolher a porta COM → esperar o boot. Fechar Teleplot/monitor antes (1 app por porta).
 
-**Roadmap:** [x] marcadores de evento · [ ] overlay multi-série · [ ] grid arrastável · [ ] tema claro · [ ] gravação + replay.
+**Roadmap:** [x] marcadores de evento · [x] painel de controle (malha/modo/ganhos) · [ ] overlay multi-série · [ ] gravação + replay.
 
 ---
 
@@ -263,10 +356,11 @@ data/           → Logs Serial (CSV)
 **Firmware**
 ```bash
 cd firmware
-pio run --target upload      # firmware principal
+pio run -e esp32dev -t upload     # firmware principal — SEMPRE com -e esp32dev
 pio device monitor
-pio run -e relaytest -t upload   # teste isolado do relé (DV)
+pio run -e relaytest -t upload    # teste isolado do relé (DV)
 ```
+> ⚠️ Use sempre `-e esp32dev`. Sem `-e`, o `pio run -t upload` flasha **os dois** ambientes em sequência e o `relaytest` **sobrescreve** o firmware de controle na placa.
 
 **Serial Plotter** — abrir `serial-plotter/index.html` no Chrome/Edge → **Conectar** → porta COM.
 
@@ -283,16 +377,17 @@ pio run -e relaytest -t upload   # teste isolado do relé (DV)
 | Amplificação AD620 | [x] |
 | Sensor de corrente INA219 | [x] |
 | DHT22 (temperatura de validação) | [x] |
-| Malha aberta — degrau de duty por serial | [x] |
-| Malha fechada — bang-bang com histerese (DHT22) | [x] |
-| Serial Plotter web (Web Serial + marcadores) | [x] |
-| Ponte Wheatstone + calibração PT100 | [ ] |
+| Malha aberta (MANUAL) — duty fixo por serial/plotter | [x] |
+| Malha fechada — bang-bang com histerese (**PT100**) | [x] |
+| Malha fechada — **PI** (sintonizado por Ziegler-Nichols) | [x] |
+| Serial Plotter web (Web Serial + painel de controle) | [x] |
+| Calibração PT100 V→°C (reta GeoGebra — refinar faixa) | [~] |
+| Ponte Wheatstone + resolução do ADC (melhorar HW) | [ ] |
 | Filtro passa-baixas (HW ou só software) | [ ] |
 | Distúrbio (DV) — relé no GPIO26 *(firmware pronto)* | [ ] |
-| PID firmware | [ ] |
 | Caixa estrutural (policarbonato, fans + Peltier + resistores) | [x] |
-| Caracterização da planta (degrau) + sintonia | [ ] |
-| Documentar resultados | [ ] |
+| **Caracterização da planta (degrau) + sintonia do PI** | [x] |
+| Documentar resultados | [~] |
 
 ---
 

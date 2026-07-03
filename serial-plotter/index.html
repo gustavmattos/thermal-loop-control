@@ -70,14 +70,14 @@
 
   /* ---------- plot panels ---------- */
   .panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;
-    overflow:hidden;backdrop-filter:blur(4px)}
+    overflow:hidden;backdrop-filter:blur(4px);flex-shrink:0}
   .panel-head{display:flex;align-items:center;gap:10px;padding:10px 14px}
   .bar{width:3px;height:15px;border-radius:2px;background:var(--c,#2ee6e6);box-shadow:0 0 10px var(--c)}
   .panel-name{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:1.5px}
   .panel-sub{color:var(--muted);font-size:11px;letter-spacing:.5px}
   .legend{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted)}
   .legend .lv{font-weight:700;color:var(--c,#2ee6e6);text-shadow:0 0 12px var(--c)}
-  .canvas-wrap{position:relative;height:200px;min-height:96px;max-height:720px;
+  .canvas-wrap{position:relative;height:210px;min-height:130px;max-height:900px;
     resize:vertical;overflow:hidden;border-top:1px solid var(--border)}
   .canvas-wrap::after{content:'⤡';position:absolute;right:6px;bottom:1px;color:var(--dim);
     font-size:12px;pointer-events:none;opacity:.7}
@@ -102,6 +102,44 @@
   .eye-head{margin-left:12px}
   .series-axis{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
   .series-axis input[type=number]{width:52px;padding:3px 5px}
+
+  /* ---------- seletor de controle ---------- */
+  .ctrl-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:10px}
+  .loop-toggle{display:flex;align-items:center;gap:8px}
+  .loop-lbl{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--green);
+    font-weight:700;transition:.2s}
+  .loop-lbl.open{color:var(--amber)}
+  .switch{position:relative;display:inline-block;width:44px;height:23px;flex-shrink:0}
+  .switch input{display:none}
+  .switch .track{position:absolute;inset:0;border-radius:23px;background:rgba(90,120,170,.22);
+    border:1px solid var(--border2);transition:.2s;cursor:pointer}
+  .switch .track::before{content:'';position:absolute;width:17px;height:17px;border-radius:50%;
+    left:2px;top:2px;background:var(--amber);box-shadow:0 0 8px var(--amber);transition:.2s}
+  .switch input:checked + .track{background:linear-gradient(180deg,rgba(61,245,138,.38),rgba(61,245,138,.12));
+    border-color:var(--green)}
+  .switch input:checked + .track::before{transform:translateX(21px);background:var(--green);box-shadow:0 0 10px var(--green)}
+  .ctrl-modes{display:flex;gap:8px;margin-bottom:11px}
+  .radio{flex:1;display:flex;align-items:center;gap:8px;padding:9px 11px;cursor:pointer;
+    border:1px solid var(--border);border-radius:10px;background:rgba(6,10,18,.5);
+    font-size:12px;font-weight:600;letter-spacing:.5px;color:var(--muted);transition:.15s;user-select:none}
+  .radio:hover{border-color:var(--border2)}
+  .radio input{display:none}
+  .radio .rdot{width:14px;height:14px;border-radius:50%;border:2px solid var(--muted);
+    flex-shrink:0;transition:.15s;position:relative}
+  .radio:has(input:checked){border-color:var(--cyan);color:var(--cyan);
+    background:linear-gradient(180deg,rgba(46,230,230,.14),rgba(46,230,230,.04));
+    box-shadow:0 0 12px rgba(46,230,230,.15)}
+  .radio:has(input:checked) .rdot{border-color:var(--cyan)}
+  .radio:has(input:checked) .rdot::after{content:'';position:absolute;inset:2px;border-radius:50%;
+    background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+  .pi-gains{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--border2);
+    border-radius:10px;background:rgba(46,230,230,.03);animation:slidein .2s ease}
+  .pi-gains[hidden]{display:none}
+  @keyframes slidein{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+  .gain-row{display:flex;align-items:center;gap:9px}
+  .gain-row label{width:26px;color:var(--cyan);font-weight:700;font-family:'Cascadia Code',Consolas,monospace}
+  .gain-row input[type=number]{flex:1;width:auto}
+  .gain-row .gu{font-size:10px;color:var(--muted);width:56px;letter-spacing:.3px}
 
   .cmd-bar{display:flex;align-items:center;gap:9px;padding:11px 18px;flex-wrap:wrap;flex-shrink:0;
     background:linear-gradient(180deg,rgba(12,18,30,.6),rgba(10,15,24,.85));
@@ -128,12 +166,12 @@
 <body>
 <header>
   <div class="brand"><span class="logo"></span><b>THERMAL</b><span>LOOP</span></div>
+  <span style="color:#ff9f1a;font-weight:700;font-size:11px;letter-spacing:1px;border:1px solid #ff9f1a;padding:2px 6px;border-radius:6px">SCALE v14</span>
   <div class="status"><span class="dot" id="dot"></span><span id="statusTxt">offline</span></div>
   <div class="grow"></div>
   <label class="hint">baud</label>
   <select id="baud"><option>115200</option><option>9600</option><option>57600</option><option>230400</option></select>
   <button id="connectBtn" class="primary">Conectar</button>
-  <button id="demoBtn" title="telemetria mockada (sem ESP)">Demo</button>
 </header>
 
 <div id="cards"></div>
@@ -146,6 +184,26 @@
       <p class="sect-title">Janela de tempo</p>
       <div class="row"><input type="number" id="window" value="60" min="5" max="3600" step="5"> <span class="hint">segundos</span></div>
       <div class="row"><button id="pauseBtn">Pausar</button><button id="clearBtn">Limpar</button></div>
+    </div>
+    <div>
+      <div class="ctrl-head">
+        <p class="sect-title" style="margin:0">Controle</p>
+        <div class="loop-toggle">
+          <span class="loop-lbl" id="loopLbl">malha fechada</span>
+          <label class="switch" title="malha aberta ⟷ fechada"><input type="checkbox" id="loopSw" checked><span class="track"></span></label>
+        </div>
+      </div>
+      <div id="ctrlClosed">
+        <div class="ctrl-modes">
+          <label class="radio"><input type="radio" name="ctrlmode" value="bb" checked><span class="rdot"></span>ON-OFF</label>
+          <label class="radio"><input type="radio" name="ctrlmode" value="pi"><span class="rdot"></span>PI</label>
+        </div>
+        <!-- ganhos Kp/Ki fixos no firmware (sintonia ZN, docs/sintonia-pi.md) -->
+      </div>
+      <div id="ctrlOpen" class="pi-gains" hidden style="border-color:var(--border2)">
+        <div class="gain-row"><label>duty</label><input type="number" id="dutyInput" value="30" step="5" min="0" max="80"><span class="gu">%</span></div>
+        <button id="applyDuty" class="primary" style="width:100%">Aplicar duty</button>
+      </div>
     </div>
     <div>
       <p class="sect-title">Séries</p>
@@ -167,17 +225,23 @@
 
 <div class="cmd-bar">
   <div class="quick"><label>setpoint</label><input type="number" id="spInput" value="35" step="0.5"><button data-send="sp">Set</button></div>
-  <div class="quick"><button data-send="on">ON</button><button data-send="off">OFF</button></div>
-  <input type="text" id="cmdInput" placeholder="comando livre + Enter   (h0.2 · d30 · 40)">
+  <input type="text" id="cmdInput" placeholder="comando + Enter   (control on · control off · duty 30 · h0.2 · 40)">
   <button id="sendBtn" class="primary">Enviar</button>
 </div>
 <div id="console"></div>
 
 <script>
 const COLORS=['#2ee6e6','#ff2bd1','#3df58a','#ff9f1a','#b56bff','#4d9fff','#ff5c5c','#b6f25c'];
+// séries ignoradas: T (PT100 calibrado no firmware, refazemos aqui), P (potência), fan (ligado manual no switch)
+const IGNORE=new Set(['T','P','fan','bus']);
+
+// Calibração PT100→°C mora no FIRMWARE (main.cpp, pt100ToC) — a série Tpt100 já
+// chega pronta em °C. Aqui o plotter só exibe.
 const series=new Map();
 const events=[];          // {t,label,color,detail} — marcadores no eixo do tempo
 let showEvents=true;
+let ctrlMode='bb';        // 'bb' | 'pi' — no PI o duty varia contínuo, sem marcadores
+let bootSynced=false;     // true depois que o modo da UI foi empurrado pós-boot do ESP
 const EVENT_MAX=500;
 let port,reader,writer,keepReading=false,paused=false;
 let colorIdx=0,t0=performance.now();
@@ -191,6 +255,11 @@ async function connect(){
     port=await navigator.serial.requestPort();
     await port.open({baudRate:parseInt($('baud').value)});
     writer=port.writable.getWriter(); keepReading=true; setStatus(true); readLoop();
+    // ESP32 reinicia ao abrir a serial (DTR) → boota em MANUAL. NÃO empurra o
+    // modo por tempo fixo (corre contra o boot); espera o firmware FALAR (banner
+    // # Boot ou 1º >SP) → syncFirmware(). Fallback por tempo se o banner sumir.
+    bootSynced=false;
+    setTimeout(()=>{if(writer&&!bootSynced)syncFirmware();},3500);
   }catch(e){logSys('erro ao conectar: '+e.message);}
 }
 async function disconnect(){
@@ -213,6 +282,9 @@ async function readLoop(){
 // ---------- parse ----------
 function handleLine(line){
   if(!line.length)return;
+  // firmware acabou de bootar e está falando → empurra o modo da UI uma vez
+  // (o ESP reseta ao abrir a serial; só agora ele lê comandos de forma confiável)
+  if(!bootSynced&&(line.startsWith('# Boot')||line.startsWith('>SP')))syncFirmware();
   if(line[0]==='>'){
     const body=line.slice(1),c=body.indexOf(':'); if(c<0)return;
     let name=body.slice(0,c).trim(),rest=body.slice(c+1).trim(),unit='';
@@ -221,6 +293,7 @@ function handleLine(line){
   }else logRx(line);
 }
 function push(name,v,unit){
+  if(IGNORE.has(name))return;               // T / P / fan não entram no dashboard
   let s=series.get(name);
   const isNew=!s;
   if(!s){
@@ -233,14 +306,17 @@ function push(name,v,unit){
   const t=(performance.now()-t0)/1000; s.data.push({t,v}); trim(s,t);
   // marcador automático: degrau de duty ou setpoint
   if(!isNew&&v!==prev){
-    if(name.toLowerCase()==='duty')
-      addEvent(t,`duty ${fmt(v)}%`,s.color,`duty ${fmt(prev)} → ${fmt(v)} %`);
+    if(name.toLowerCase()==='duty'){
+      if(ctrlMode!=='pi')     // PI = duty contínuo → marcador poluiria o gráfico
+        addEvent(t,`duty ${fmt(v)}%`,s.color,`duty ${fmt(prev)} → ${fmt(v)} %`);
+    }
     else if(name.toUpperCase()==='SP')
       addEvent(t,`SP ${fmt(v)}`,s.color,`setpoint ${fmt(prev)} → ${fmt(v)} °C`);
     else if(name.toLowerCase()==='fan')
       addEvent(t,v?'fan ON':'fan OFF','#4d9fff',`ventoinha ${v?'ligada':'desligada'} (DV)`);
   }
   trimEvents(t);
+  // Tpt100 (°C) agora vem pronto do firmware (variável de controle) — não deriva aqui
 }
 // ---------- eventos / marcadores ----------
 function addEvent(t,label,color,detail){
@@ -255,7 +331,7 @@ function markNow(){const t=(performance.now()-t0)/1000;
   $('evNote').value='';}
 function guessUnit(n){n=n.toLowerCase();
   if(n.includes('duty'))return '%'; if(n==='i')return 'mA'; if(n==='p')return 'mW';
-  if(n.includes('bus')||n.includes('pt100'))return 'V'; if(n.startsWith('t')||n==='sp')return '°C'; return '';}
+  if(n.startsWith('t')||n==='sp')return '°C'; if(n.includes('bus')||n.includes('pt100'))return 'V'; return '';}
 function trim(s,now){const w=parseFloat($('window').value)||60,cut=now-w;
   let i=0;while(i<s.data.length&&s.data[i].t<cut)i++; if(i>0)s.data.splice(0,i);}
 
@@ -293,15 +369,20 @@ function buildSeriesUI(){
   }
   renderPanels();
 }
+// rótulo de exibição: duty é o sinal de controle u (bang-bang: u≡duty)
+function labelFor(name){return name.toLowerCase()==='duty'?'u (duty)':name;}
 function renderPanels(){
   $('emptyMsg')?.remove();
   for(const[name,s]of series){
     let p=document.getElementById('panel-'+cssId(name));
+    // SP não tem painel próprio — vira linha pontilhada nos gráficos de temperatura
+    if(name==='SP'){ if(p)p.remove(); continue; }
     if(s.visible&&!p){
       p=document.createElement('div');p.className='panel';p.id='panel-'+cssId(name);
+      p.style.order=(name.toLowerCase()==='duty')?'-1':'0';  // duty sempre no topo
       p.innerHTML=`<div class="panel-head">
           <span class="bar" style="--c:${s.color}"></span>
-          <span class="panel-name">${name}</span><span class="panel-sub">${s.unit||''}</span>
+          <span class="panel-name">${labelFor(name)}</span><span class="panel-sub">${s.unit||''}</span>
           <span class="legend">atual <span class="lv mono" style="--c:${s.color}" data-pv="${name}">--</span></span>
           <span class="eye eye-head" title="ocultar gráfico">${eyeSVG(true)}</span>
         </div><div class="canvas-wrap"><canvas data-c="${name}"></canvas></div>`;
@@ -318,16 +399,16 @@ function renderPanels(){
 function draw(){
   for(const[name,s]of series){
     const cv=document.querySelector(`canvas[data-c="${name}"]`);
-    if(cv&&s.visible)drawSeries(cv,s);
-    setTxt(`[data-pv="${name}"]`,fmt(s.last));
-    setTxt(`[data-v="${name}"]`,fmt(s.last));
-    setTxt(`[data-card="${name}"]`,fmt(s.last));
+    if(cv&&s.visible)drawSeries(cv,s,name);
+    setTxt(`[data-pv="${name}"]`,fmtU(s.last,s.unit));
+    setTxt(`[data-v="${name}"]`,fmtU(s.last,s.unit));
+    setTxt(`[data-card="${name}"]`,fmtU(s.last,s.unit));
   }
   requestAnimationFrame(draw);
 }
 function setTxt(sel,v){const e=document.querySelector(sel);if(e)e.textContent=v;}
 
-function drawSeries(cv,s){
+function drawSeries(cv,s,name){
   const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
   if(!w||!h)return;
   if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
@@ -336,13 +417,24 @@ function drawSeries(cv,s){
   if(pw<=0||ph<=0)return;
   const win=parseFloat($('window').value)||60,now=(performance.now()-t0)/1000,tMin=now-win,tMax=now;
 
+  // SP (referência) só no painel da variável de controle (PT100), não no DHT22 (só ref)
+  const spS=series.get('SP');
+  const spVal=spS&&isFinite(spS.last)?spS.last:null;
+  const isCtrlTemp=name==='Tpt100';
+
   // escala Y com "nice numbers" (eixos arredondados)
   let lo,hi,step;
   if(s.auto){
-    lo=Infinity;hi=-Infinity;
-    for(const p of s.data){if(p.t<tMin)continue;if(p.v<lo)lo=p.v;if(p.v>hi)hi=p.v;}
-    if(!isFinite(lo)){lo=0;hi=1;}
-    const sc=niceScale(lo,hi,5); lo=sc.min;hi=sc.max;step=sc.step; s.min=lo;s.max=hi;
+    hi=-Infinity;
+    for(const p of s.data){if(p.t<tMin)continue;if(p.v>hi)hi=p.v;}
+    if(!isFinite(hi))hi=1;
+    // painel do PT100 garante o setpoint dentro da faixa (linha SP sempre visível)
+    if(isCtrlTemp&&spVal!=null)hi=Math.max(hi,spVal);
+    lo=0;                              // base fixa em zero (nada é negativo)
+    if(hi<=lo)hi=lo+1;                 // evita faixa nula (sinal parado em 0)
+    hi*=1.15;                          // ~15% de folga no topo
+    step=niceNum((hi-lo)/4,true);      // passo de grid redondo
+    s.min=lo;s.max=hi;
   }else{lo=s.min;hi=s.max;if(lo>=hi)hi=lo+1;step=(hi-lo)/4;}
   const yMin=lo,yMax=hi;
   const X=t=>padL+((t-tMin)/(tMax-tMin))*pw, Y=v=>padT+ph-((v-yMin)/(yMax-yMin))*ph;
@@ -350,8 +442,8 @@ function drawSeries(cv,s){
   // grid + labels Y (ticks arredondados)
   ctx.font='10px Consolas,monospace';ctx.lineWidth=1;
   ctx.strokeStyle='rgba(90,120,170,.10)';ctx.fillStyle='#52617a';ctx.textBaseline='middle';ctx.textAlign='right';
-  for(let v=yMin;v<=yMax+step*1e-6;v+=step){const yy=Y(v);
-    ctx.beginPath();ctx.moveTo(padL,yy);ctx.lineTo(w-padR,yy);ctx.stroke();ctx.fillText(fmt(v),padL-7,yy);}
+  for(let v=Math.ceil(yMin/step)*step;v<=yMax+step*1e-6;v+=step){const yy=Y(v);
+    ctx.beginPath();ctx.moveTo(padL,yy);ctx.lineTo(w-padR,yy);ctx.stroke();ctx.fillText(fmtAxis(v,step),padL-7,yy);}
   // labels X (tempo relativo)
   ctx.textAlign='center';ctx.textBaseline='top';
   for(let i=0;i<=4;i++){const xx=padL+pw*i/4,tv=tMin+(tMax-tMin)*i/4;
@@ -359,23 +451,55 @@ function drawSeries(cv,s){
   // moldura
   ctx.strokeStyle='rgba(90,120,170,.16)';ctx.strokeRect(padL+.5,padT+.5,pw,ph);
 
+  // referência (setpoint) como DEGRAU — ZOH: mantém nível e salta na troca.
+  // Desenha o histórico do SP dentro da janela (não só o valor atual).
+  if(isCtrlTemp&&spS&&spS.data.length){
+    const sp=spS.data.filter(p=>p.t>=tMin-2);
+    if(sp.length){
+      const spc=spS.color;
+      ctx.save();ctx.beginPath();ctx.rect(padL,padT,pw,ph);ctx.clip();
+      // banda-alvo ±0,2°C (referência visual de "erro nulo")
+      if(spVal!=null){const yb1=Y(spVal+0.2),yb2=Y(spVal-0.2);
+        ctx.fillStyle=hexA(spc,.10);ctx.fillRect(padL,Math.min(yb1,yb2),pw,Math.abs(yb2-yb1));}
+      ctx.setLineDash([6,5]);ctx.lineWidth=1.5;ctx.strokeStyle=hexA(spc,.85);
+      ctx.beginPath();ctx.moveTo(X(sp[0].t),Y(sp[0].v));
+      for(let i=1;i<sp.length;i++){
+        ctx.lineTo(X(sp[i].t),Y(sp[i-1].v));  // segura o nível anterior (horizontal)
+        ctx.lineTo(X(sp[i].t),Y(sp[i].v));    // salto vertical no instante da troca
+      }
+      ctx.lineTo(w-padR,Y(sp[sp.length-1].v)); // estende plano até a borda direita
+      ctx.stroke();ctx.setLineDash([]);ctx.restore();
+      // rótulo no valor atual
+      const ys=Y(spVal!=null?spVal:sp[sp.length-1].v);
+      if(ys>=padT-1&&ys<=padT+ph+1){
+        ctx.save();ctx.font='10px Consolas,monospace';ctx.textAlign='right';ctx.textBaseline='bottom';
+        ctx.fillStyle=spc;ctx.fillText('SP '+fmt(spVal!=null?spVal:sp[sp.length-1].v),w-padR-4,ys-3);
+        ctx.restore();
+      }
+    }
+  }
+
   const pts=s.data.filter(p=>p.t>=tMin-2);
+  // EMA leve só p/ o desenho (dado cru fica intacto). duty fica cru: degraus importam.
+  const SMOOTH=name.toLowerCase()!=='duty', A=0.35;
+  let ema=pts.length?pts[0].v:0;
+  const dpts=SMOOTH?pts.map(p=>{ema+=A*(p.v-ema);return{t:p.t,v:ema};}):pts;
   // clip na área do plot (nada vaza pros eixos)
   ctx.save();ctx.beginPath();ctx.rect(padL,padT,pw,ph);ctx.clip();
-  if(pts.length>1){
+  if(dpts.length>1){
     const grad=ctx.createLinearGradient(0,padT,0,padT+ph);
     grad.addColorStop(0,hexA(s.color,.32));grad.addColorStop(1,hexA(s.color,0));
-    ctx.beginPath();ctx.moveTo(X(pts[0].t),padT+ph);
-    for(const p of pts)ctx.lineTo(X(p.t),Y(p.v));
-    ctx.lineTo(X(pts[pts.length-1].t),padT+ph);ctx.closePath();ctx.fillStyle=grad;ctx.fill();
+    ctx.beginPath();ctx.moveTo(X(dpts[0].t),padT+ph);
+    for(const p of dpts)ctx.lineTo(X(p.t),Y(p.v));
+    ctx.lineTo(X(dpts[dpts.length-1].t),padT+ph);ctx.closePath();ctx.fillStyle=grad;ctx.fill();
     ctx.save();ctx.shadowColor=s.color;ctx.shadowBlur=9;
     ctx.strokeStyle=s.color;ctx.lineWidth=2;ctx.lineJoin='round';ctx.lineCap='round';
-    ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(X(p.t),Y(p.v)):ctx.moveTo(X(p.t),Y(p.v)));ctx.stroke();ctx.restore();
+    ctx.beginPath();dpts.forEach((p,i)=>i?ctx.lineTo(X(p.t),Y(p.v)):ctx.moveTo(X(p.t),Y(p.v)));ctx.stroke();ctx.restore();
   }
   ctx.restore();
 
   // ponto atual
-  if(pts.length){const last=pts[pts.length-1];
+  if(dpts.length){const last=dpts[dpts.length-1];
     ctx.save();ctx.shadowColor=s.color;ctx.shadowBlur=12;ctx.fillStyle=s.color;
     ctx.beginPath();ctx.arc(X(last.t),Y(last.v),3,0,7);ctx.fill();ctx.restore();}
 
@@ -383,15 +507,15 @@ function drawSeries(cv,s){
   if(showEvents)drawEvents(ctx,X,padL,padR,padT,ph,w,now,tMin,tMax,s._mx);
 
   // crosshair + tooltip seguindo o cursor
-  if(s._mx!=null&&s._mx>=padL&&s._mx<=w-padR&&pts.length){
+  if(s._mx!=null&&s._mx>=padL&&s._mx<=w-padR&&dpts.length){
     const tCur=tMin+((s._mx-padL)/pw)*(tMax-tMin);
-    let best=pts[0],bd=1e9; for(const p of pts){const d=Math.abs(p.t-tCur);if(d<bd){bd=d;best=p;}}
+    let best=dpts[0],bd=1e9; for(const p of dpts){const d=Math.abs(p.t-tCur);if(d<bd){bd=d;best=p;}}
     const px=X(best.t),py=Y(best.v);
     ctx.strokeStyle='rgba(170,200,240,.22)';ctx.lineWidth=1;ctx.setLineDash([4,4]);
     ctx.beginPath();ctx.moveTo(px,padT);ctx.lineTo(px,padT+ph);ctx.stroke();ctx.setLineDash([]);
     ctx.save();ctx.shadowColor=s.color;ctx.shadowBlur=10;ctx.fillStyle=s.color;
     ctx.beginPath();ctx.arc(px,py,3.5,0,7);ctx.fill();ctx.restore();
-    const v1=fmt(best.v)+(s.unit?' '+s.unit:''),v2='-'+(now-best.t).toFixed(1)+'s';
+    const v1=fmtU(best.v,s.unit)+(s.unit?' '+s.unit:''),v2='-'+(now-best.t).toFixed(1)+'s';
     ctx.font='11px Consolas,monospace';
     const bw=Math.max(ctx.measureText(v1).width,ctx.measureText(v2).width)+16;
     let bx=px+12; if(bx+bw>w-padR)bx=px-12-bw; const by=padT+6;
@@ -405,7 +529,6 @@ function drawSeries(cv,s){
 
 // ---------- comandos ----------
 async function send(text){
-  if(demo.active){logTx(text);demoCmd(text);return;}
   if(!writer){logSys('não conectado');return;}
   await writer.write(new TextEncoder().encode(text+'\n'));logTx(text);}
 function quickSend(k){
@@ -432,6 +555,12 @@ function setStatus(on){$('dot').classList.toggle('on',on);
   $('connectBtn').textContent=on?'Desconectar':'Conectar';$('connectBtn').classList.toggle('primary',!on);}
 function fmt(v){if(typeof v!=='number'||!isFinite(v))return '--';
   const a=Math.abs(v);return a>=100?v.toFixed(0):a>=10?v.toFixed(1):v.toFixed(2);}
+// valor exibido: tensão em V ganha 4 casas (0,1mV) p/ ver variação fina do PT100
+function fmtU(v,unit){if(typeof v!=='number'||!isFinite(v))return '--';
+  return unit==='V'?v.toFixed(4):fmt(v);}
+// label de eixo: nº de casas conforme o passo do grid (evita rótulos iguais)
+function fmtAxis(v,step){const s=Math.abs(step);
+  const d=s>=1?(Math.abs(v)>=100?0:1):s>=0.1?2:s>=0.01?3:4;return v.toFixed(d);}
 function cssId(n){return n.replace(/[^a-zA-Z0-9_-]/g,'_');}
 function hexA(hex,a){const n=parseInt(hex.slice(1),16);
   return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;}
@@ -497,6 +626,37 @@ $('evToggle').onchange=e=>showEvents=e.target.checked;
 $('evNote').onkeydown=e=>{if(e.key==='Enter')markNow();};
 document.addEventListener('keydown',e=>{
   if((e.key==='m'||e.key==='M')&&!/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))markNow();});
+// ---------- seletor de controle ----------
+// Switch: malha FECHADA (feedback bb/pi) ⟷ ABERTA (manual, duty fixo).
+// pushMode() manda SEMPRE o comando de modo — evita desync após o reset do
+// ESP32 (a serial abre com DTR → placa reinicia em MANUAL).
+function loopClosed(){return $('loopSw').checked;}
+function pushMode(){
+  if(!loopClosed()){send('mode man');return;}       // malha aberta → manual
+  send(ctrlMode==='pi'?'mode pi':'mode bb');         // fechada → bb / pi
+}
+// pós-boot: empurra só o modo (ganhos Kp/Ki são fixos no firmware — sintonia ZN)
+function syncFirmware(){
+  bootSynced=true;
+  pushMode();
+}
+function refreshLoopUI(){
+  const closed=loopClosed();
+  $('loopLbl').textContent=closed?'malha fechada':'malha aberta';
+  $('loopLbl').classList.toggle('open',!closed);
+  $('ctrlClosed').hidden=!closed;
+  $('ctrlOpen').hidden=closed;
+}
+$('loopSw').onchange=()=>{refreshLoopUI();pushMode();};
+document.querySelectorAll('input[name="ctrlmode"]').forEach(r=>r.onchange=()=>{
+  if(!r.checked)return;
+  ctrlMode=r.value;
+  pushMode();                                        // firmware: mode bb / mode pi
+});
+$('applyDuty').onclick=()=>{
+  const d=parseFloat($('dutyInput').value);
+  if(isFinite(d))send('duty '+d);                    // firmware: vira MANUAL + aplica
+};
 $('exportBtn').onclick=exportCSV;
 $('sendBtn').onclick=()=>{const v=$('cmdInput').value.trim();if(v){send(v);$('cmdInput').value='';}};
 $('cmdInput').onkeydown=e=>{if(e.key==='Enter')$('sendBtn').click();};
@@ -504,68 +664,7 @@ $('spInput').onkeydown=e=>{if(e.key==='Enter')quickSend('sp');};
 $('consoleToggle').onchange=e=>consoleEl.classList.toggle('show',e.target.checked);
 document.querySelectorAll('[data-send]').forEach(b=>b.onclick=()=>quickSend(b.dataset.send));
 
-// ---------- DEMO: telemetria mockada (modelo bang-bang, sem ESP) ----------
-const demo={active:false,timer:null,
-  sp:35, hyst:0.5, heat_duty:80, ctrl:true, fan:false,
-  T:24,            // temp placa (°C) — modelo térmico
-  Tamb:24, R:12, C:40, // R térmico (°C/W), C capacidade (J/°C) → dinâmica lenta p/ gravação
-  duty:0};
-function demoCmd(text){
-  const t=text.trim().toLowerCase();
-  if(t==='on'){demo.ctrl=true;logSys('controle ON');}
-  else if(t==='off'){demo.ctrl=false;logSys('controle OFF (duty=0)');}
-  else if(t==='fan on'){demo.fan=true;logSys('ventoinha -> ON');}
-  else if(t==='fan off'){demo.fan=false;logSys('ventoinha -> OFF');}
-  else if(t[0]==='h'){const v=parseFloat(t.slice(1));if(!isNaN(v)){demo.hyst=v;logSys('histerese = '+v.toFixed(2)+'C');}}
-  else if(t[0]==='d'){const v=parseFloat(t.slice(1));if(!isNaN(v)){demo.heat_duty=v;logSys('heat_duty = '+v.toFixed(0)+'%');}}
-  else{const v=parseFloat(t);if(!isNaN(v)){demo.sp=v;logSys('setpoint = '+v.toFixed(1)+'C');}}
-}
-function demoTick(){
-  const d=demo, dt=0.2, Pmax=10; // aquecedor full duty (limitado p/ ramp lento)
-  // bang-bang com histerese
-  if(d.ctrl){
-    if(d.T < d.sp-d.hyst) d.duty=d.heat_duty;
-    else if(d.T > d.sp+d.hyst) d.duty=0;
-  }else d.duty=0;
-  // modelo térmico 1ª ordem: C dT = Pin - (T-Tamb)/R
-  const cool=d.fan?d.R*0.45:d.R;        // ventoinha baixa R térmico → esfria mais rápido
-  const Pin=Pmax*d.duty/100;
-  d.T += dt*(Pin - (d.T-d.Tamb)/cool)/d.C;
-  d.T += (Math.random()-0.5)*0.03;       // ruído sensor
-  // elétrica: heater 4Ω alim. ~7V efetivo no full duty
-  const Vh=7*d.duty/100, I=d.duty?Vh/4*1000:0, P=Vh*I; // mA, mW
-  const noise=()=>(Math.random()-0.5);
-  // pt100 (~PT100 2-fios cond. típico) → ~tensão sobe c/ temp; mock linear
-  const pt100=0.500+(d.T-24)*0.0039 + noise()*0.0005;
-  const bus=11.9+noise()*0.02;
-  // injeta nas mesmas linhas que o firmware emite
-  handleLine('>SP:'+d.sp.toFixed(1));
-  handleLine('>duty:'+d.duty.toFixed(1));
-  handleLine('>fan:'+(d.fan?1:0));
-  handleLine('>bus:'+bus.toFixed(2));
-  handleLine('>I:'+I.toFixed(1));
-  handleLine('>P:'+P.toFixed(1));
-  handleLine('>pt100:'+pt100.toFixed(3));
-  handleLine('>T:'+d.T.toFixed(2));
-  handleLine('>Tdht:'+(d.T+noise()*0.15).toFixed(1)); // DHT segue PT100 (mesmo corpo térmico)
-}
-function toggleDemo(){
-  demo.active=!demo.active;
-  if(demo.active){
-    if(port)disconnect();
-    setStatus(true);$('statusTxt').textContent='demo';
-    $('demoBtn').textContent='Demo';$('demoBtn').classList.add('primary');
-    demo.sp=parseFloat($('spInput').value)||35;
-    demo.timer=setInterval(demoTick,200);
-    logSys('modo demo — telemetria mockada (bang-bang). comandos funcionam.');
-  }else{
-    clearInterval(demo.timer);demo.timer=null;setStatus(false);
-    $('demoBtn').textContent='Demo';$('demoBtn').classList.remove('primary');
-    logSys('demo parado.');
-  }
-}
-$('demoBtn').onclick=toggleDemo;
-
+refreshLoopUI();
 requestAnimationFrame(draw);
 </script>
 </body>

@@ -2,7 +2,7 @@
 
 > **Documento de contexto para agentes de IA (Claude Code, Cursor, etc.)**
 > Leia este arquivo antes de fazer qualquer alteração no projeto.
-> Última atualização: Maio/2026
+> Última atualização: Julho/2026 (ver §12 — v2.4)
 
 ---
 
@@ -379,6 +379,21 @@ void loop() {
 }
 ```
 
+> **ESTADO REAL DO CONTROLE (v2.4, 02/jul) — o `main.cpp` já implementa isto:**
+> A malha fecha sobre o **PT100** (variável `Tpt100`), convertido V→°C pela reta
+> `pt100ToC` (ajuste GeoGebra `T = 172·V − 447,85` — refinar faixa). Leitura com
+> **blanking** (amostra com aquecedor OFF) + mediana 128 + EMA. Controlador
+> **selecionável** por serial/plotter: **MANUAL** (malha aberta, duty fixo) /
+> **bang-bang** (`HEAT_DUTY_PCT`=50%, histerese) / **PI** (`u=Kp·e+Ki·∫e`,
+> saturado 0–`MAX_DUTY_PCT`=80%, anti-windup por clamp do integral). **Sem termo
+> D** (PT100 ruidoso/baixa resolução — D amplificaria ruído; térmico é lento).
+> Ganhos `Kp`/`Ki` ajustáveis ao vivo (`kp`/`ki`), **ainda não sintonizados**
+> (chute `Kp=8`, `Ki=0,15`). A classe genérica abaixo é referência de projeto.
+>
+> **Flash:** sempre `pio run -e esp32dev -t upload` (sem `-e`, o `relaytest`
+> sobrescreve o firmware de controle). **Pendente p/ próxima sessão:** teste de
+> degrau p/ caracterizar a planta (K, τ, L) → sintonizar o PI; refinar a reta PT100.
+
 ### 6.4 Estrutura PID
 
 ```cpp
@@ -570,6 +585,7 @@ float adcToTemperature(int adc) {
 | 2026-06-24 | 2.1 | Gustavo + Claude | **AD623 queimou** → substituído por **AD620AN** (drop-in, mas G = 1 + 49,4k/RG e single-supply). 1º teste com RG=750Ω deu G≈67: saturou (~1V) e esquentou. Ajuste de ganho via **trimpot multivolta 10kΩ** no RG + desacoplamento 100nF obrigatório. Funcionamento confirmado, falta calibrar ganho. |
 | 2026-06-24 | 2.2 | Gustavo + Claude | Correção: ponte usa **resistores fixos** (2×4,7kΩ + 100Ω) + PT100, **sem trimpot de balanceamento** (offset tratado no firmware). Trimpot do RG cogitado: **5kΩ 3296W-502**. W102/1kΩ descartado (G mín ≈ 50). **DECISÃO EM ABERTO p/ próxima conversa:** seguir com trimpot no RG ou calcular ganho e usar resistor fixo. |
 | 2026-07-01 | 2.3 | Gustavo + Claude | **RG DECIDIDO: resistor FIXO 1%, sem trimpot.** Valor exato a informar (alvo G≈11–26). §4.3 e README atualizados. Adicionadas fotos do protótipo físico fechado (caixa policarbonato, 2 ventoinhas + Peltier + resistores de potência). README reescrito com diagramas Mermaid + esquemático real. |
+| 2026-07-02 | 2.4 | Gustavo + Claude | **Malha fecha no PT100** (não mais DHT22 — vira só referência). Calibração V→°C por reta no firmware (`pt100ToC`, ajuste GeoGebra: `T = 172·V − 447,85`; faixa ainda estreita, refinar). Leitura PT100 com **blanking** (amostra c/ aquecedor OFF) + mediana 128 + EMA. **Controlador selecionável**: MANUAL (malha aberta) / bang-bang (`HEAT_DUTY_PCT`=50%) / **PI** (`u=Kp·e+Ki·∫e`, anti-windup por clamp; ganhos `kp`/`ki` ao vivo, **não sintonizados**). Novos comandos serial: `mode man/bb/pi`, `duty N`, `kp`, `ki`. **Serial plotter** ganhou painel de controle (switch malha aberta/fechada + rádio ON-OFF/PI + caixa Kp/Ki) e sync de modo pós-boot (ESP reseta no DTR). **Flash: usar `-e esp32dev`** senão `relaytest` sobrescreve. **Próxima sessão: sintonizar o PI (teste de degrau) + refinar a reta do PT100.** |
 
 ---
 
