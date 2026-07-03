@@ -98,7 +98,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    SP([Setpoint<br/>25°C]) --> E((-))
+    SP([Setpoint<br/>25°C]) --> E(("Σ"))
     E -->|erro| C[Controlador<br/>bang-bang OU PI]
     C -->|PWM / duty| A[Atuador<br/>opto→driver→MOSFET→R]
     A --> P[Planta<br/>câmara isolada]
